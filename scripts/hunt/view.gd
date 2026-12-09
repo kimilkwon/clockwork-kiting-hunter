@@ -129,7 +129,8 @@ func spr(sp: Array, x: float, y: float, flip: bool, flash_: bool, sx: float = 1.
 	else:
 		w = maxf(1, round(tw * sx)); hh = maxf(1, round(th * sy))
 		px = round(x - w / 2); py = round(y + th / 2 - hh)
-	var rect := Rect2(px + w, py, -w, hh) if flip else Rect2(px, py, w, hh)
+	# a negative width mirrors the texture in place: the position stays the top-left corner
+	var rect := Rect2(px, py, -w, hh) if flip else Rect2(px, py, w, hh)
 	draw_texture_rect(tex, rect, false, Color(1, 1, 1, alpha))
 
 func num(v: int, x: float, y: float, col: Color) -> void:

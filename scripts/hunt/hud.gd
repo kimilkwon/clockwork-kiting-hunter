@@ -398,25 +398,36 @@ func _paint_card(b: Control, i: int) -> void:
 	var bw: int = L.bw
 	var lift: float = -4.0 if b.hover else 0.0
 	b.draw_set_transform(Vector2(0, lift))
-	b.draw_rect(Rect2(4, 4, w, h), Color.BLACK)
+	var isc0: int = 2 if narrow else 3
+	var head: float = (16.0 if narrow else 20.0) + 18 * isc0 + 8 + 6      # the lit band behind the icon
+	b.draw_rect(Rect2(4, 5, w, h), Color(0, 0, 0, .55))
 	if L.ring.a > 0: b.draw_rect(Rect2(-2, -2, w + 4, h + 4), L.ring)
 	b.draw_rect(Rect2(0, 0, w, h), GOLD if b.hover and bw == 2 else L.border)
 	var inner := Rect2(bw, bw, w - 2 * bw, h - 2 * bw)
 	b.draw_rect(inner, L.bg)
-	if bw == 2:                                                  # plain card: lighter at the top, a dark foot
-		for k in 8:
-			var a: float = 1.0 - k / 8.0
-			b.draw_rect(Rect2(bw, bw + k * round(h * .7 / 8), w - 2 * bw, round(h * .7 / 8)), Color(L.shine.r, L.shine.g, L.shine.b, a))
-		b.draw_rect(Rect2(bw, h - bw - 6, w - 2 * bw, 6), Color("12142a"))
-		b.draw_rect(Rect2(6, 6, w - 12, 2), Color(GREY.r, GREY.g, GREY.b, .6))
-	else:                                                        # special card: a band of light sweeps across
-		var p: float = fmod(Time.get_ticks_msec() / 1800.0 + i * .13, 1.0)
-		var cxp: float = -w * .5 + p * w * 2
-		for k in 7:
-			var a: float = 1.0 - absf(k - 3) / 4.0
-			var x0: float = cxp + (k - 3.5) * w * .09
-			var xa: float = clampf(x0, bw, w - bw); var xb: float = clampf(x0 + w * .09, bw, w - bw)
-			if xb > xa: b.draw_rect(Rect2(xa, bw, xb - xa, h - 2 * bw), Color(L.shine.r, L.shine.g, L.shine.b, a))
+	b.draw_rect(Rect2(bw, bw, w - 2 * bw, head - bw), Color(L.shine.r, L.shine.g, L.shine.b, .55))
+	b.draw_rect(Rect2(bw, head, w - 2 * bw, 1), Color(L.tag.r, L.tag.g, L.tag.b, .45))
+	b.draw_rect(Rect2(bw, head + 1, w - 2 * bw, 2), Color(0, 0, 0, .25))
+	if bw > 2:                                                   # special card: a thin band of light sweeps across
+		var p: float = fmod(Time.get_ticks_msec() / 2200.0 + i * .13, 1.0)
+		var cxp: float = -w * .3 + p * w * 1.6
+		for k in 3:
+			var x0: float = cxp + (k - 1) * 5.0
+			var xa: float = clampf(x0, bw, w - bw); var xb: float = clampf(x0 + 5.0, bw, w - bw)
+			if xb > xa: b.draw_rect(Rect2(xa, bw, xb - xa, h - 2 * bw), Color(1, 1, 1, .16 if k == 1 else .07))
+	# bevel: light from the top left
+	b.draw_rect(Rect2(bw, bw, w - 2 * bw, 1), Color(1, 1, 1, .22))
+	b.draw_rect(Rect2(bw, bw, 1, h - 2 * bw), Color(1, 1, 1, .12))
+	b.draw_rect(Rect2(bw, h - bw - 3, w - 2 * bw, 3), Color(0, 0, 0, .35))
+	b.draw_rect(Rect2(w - bw - 1, bw, 1, h - 2 * bw), Color(0, 0, 0, .3))
+	# corner marks in the card's own colour
+	var ac := Color(L.tag.r, L.tag.g, L.tag.b, .9)
+	var o: float = bw + 3
+	for cxy in [Vector2(o, o), Vector2(w - o, o), Vector2(o, h - o), Vector2(w - o, h - o)]:
+		var dx: float = 1.0 if cxy.x < w / 2 else -1.0
+		var dy: float = 1.0 if cxy.y < h / 2 else -1.0
+		b.draw_rect(Rect2(minf(cxy.x, cxy.x + dx * 5), cxy.y - (0 if dy > 0 else 1), 5, 1), ac)
+		b.draw_rect(Rect2(cxy.x - (0 if dx > 0 else 1), minf(cxy.y, cxy.y + dy * 5), 1, 5), ac)
 	if card.has("tag"):
 		var tg: String = card.tag
 		var tgw: float = tw(tg) + 14
@@ -432,11 +443,15 @@ func _paint_card(b: Control, i: int) -> void:
 	b.draw_rect(Rect2(ix + 2, y + 2, ib - 4, ib - 4), L.icbg)
 	b.draw_texture_rect(Art.tex("icons/" + String(card.ic)), Rect2(ix + 4, y + 4, 18 * isc, 18 * isc), false)
 	y += ib + 8
+	y = head + 9
 	mtx(b, card.n, 6, y, w - 12, L.name)
-	y += mh(card.n, w - 12) + 5
-	mtx(b, card.d, 6, y, w - 12, L.desc)
-	var kx: float = round(w / 2 - 10)
-	b.draw_rect(Rect2(kx, h - 10 - 16, 20, 16), GREY)
-	b.draw_rect(Rect2(kx + 1, h - 10 - 15, 18, 14), INK)
-	tx(b, str(i + 1), w / 2, h - 10 - 16, PAPER, 12, 1, 0)
+	y += mh(card.n, w - 12) + 4
+	b.draw_rect(Rect2(round(w / 2 - 14), y, 28, 1), Color(L.tag.r, L.tag.g, L.tag.b, .6))   # a short rule between name and effect
+	b.draw_rect(Rect2(round(w / 2 - 1), y - 1, 3, 3), ac)
+	y += 7
+	mtx(b, card.d, 8, y, w - 16, L.desc)
+	var kx: float = round(w / 2 - 11)
+	b.draw_rect(Rect2(kx, h - 9 - 16, 22, 16), Color(L.tag.r, L.tag.g, L.tag.b, .7))
+	b.draw_rect(Rect2(kx + 1, h - 9 - 15, 20, 14), Color("12142a"))
+	tx(b, str(i + 1), w / 2, h - 9 - 16, PAPER, 12, 1, 0)
 	b.draw_set_transform(Vector2.ZERO)
