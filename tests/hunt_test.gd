@@ -5,6 +5,7 @@ extends Node
 ##   god=1 (never dies)  die=game seconds (drop dead then)  unlock=1 (all machines and skills)  skills=1 (cast skills, cycle all six)
 ##   runs=N (play N hunts, print ABRES [[seconds, kills, level] ...])  again=1 (restart once after the first death)
 ##   gifts=1 (roll, hop, blade, orbit from the start)  auto=0  shots=<dir> (save screenshots there)  tag=<name>
+##   showcase=1 (with shots=: force the level-up overlay through fixed sets of cards, one of every kind, and save each)
 ## Prints one line starting with HUNT_TEST when it ends. Set XDG_DATA_HOME so the save file of the real game is left alone.
 
 var game: Node2D
@@ -44,6 +45,86 @@ func _ready() -> void:
 		for c in [game.RARE_ROLL, game.PASSIVE_HOP, game.PASSIVE_BLADE, game.PASSIVE_ORBIT]: game._apply(c)
 	t_start = Time.get_ticks_msec()
 	if arg("ui") == "1": _ui_test()
+	if arg("showcase") == "1": _showcase()
+
+# ---- showcase=1: the level-up cards, one of every kind, in fixed sets (art review) ----
+func _snap(name_: String) -> void:
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	var sz := get_viewport().get_visible_rect().size
+	var p := "%s/%s_%dx%d_%s.png" % [arg("shots", "."), arg("tag", "show"), int(sz.x), int(sz.y), name_]
+	img.save_png(p)
+	print("SHOT ", p)
+
+func _hold(ms: int) -> void:
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < ms:
+		game.pickT = 4.2
+		await get_tree().process_frame
+
+func _show_cards(cards: Array, title: String, note: String = "") -> void:
+	var g := game
+	g.state = "levelup"
+	g.choices = cards
+	g.lvl_title = title
+	g.lvl_note = note
+	g.pickT = 4.2
+	g.hud.open_overlay("lvl")
+
+func _hover(p: Vector2) -> void:
+	var mo := InputEventMouseMotion.new()
+	mo.position = p; mo.global_position = p
+	Input.parse_input_event(mo)
+
+func _showcase() -> void:
+	set_process(false)
+	var g := game
+	g.test_steps = 0
+	g.auto = true
+	for i in 40: await get_tree().process_frame
+	var lv := "레벨 업! 능력을 고르세요"
+	var st: Dictionary = g.stratCard(g.CLS.sk[1])
+	_show_cards([g.UPG[0], g.RARE_ROLL, g.PASSIVE_ORBIT, st], lv)
+	await _hold(int(arg("mid", "130")))
+	await _snap("kinds_enter")
+	await _hold(1500)
+	await _snap("kinds")
+	_hover(_mid(g.hud.ov_btns[1]))
+	await _hold(400)
+	await _snap("kinds_hover")
+	_hover(Vector2(2, 2))
+	_show_cards([g.UPG[0], g.UPG[1], g.UPG[5]], lv)
+	await _hold(1500)
+	await _snap("common3")
+	_hover(_mid(g.hud.ov_btns[0]))
+	await _hold(400)
+	await _snap("common3_hover")
+	_hover(Vector2(2, 2))
+	_show_cards([g.UPG[3], g.PASSIVE_BLADE, g.stratCard(g.CLS.sk[0])], lv)
+	await _hold(1500)
+	await _snap("long3")
+	_show_cards([g.UPG[2], g.UPG[6], g.UPG[7]], "출발 보너스 · 직접 고르기 2/5", "출발 보너스는 5개만 직접 고르고, 나머지 3개는 자동으로 정해집니다")
+	await _hold(1500)
+	await _snap("bonus")
+	_show_cards([g.UPG[4], g.UPG[1], g.UPG[3], g.RARE_HP], "보물 상자의 보상을 고르세요")
+	await _hold(1500)
+	await _snap("chest")
+	g.auto = false
+	_show_cards([g.stratUp({ "k": g.CLS.sk[3], "lv": 1, "max": 20.0 }), g.PASSIVE_HOPUP, g.RARE_ROLLUP], lv)
+	await _hold(1500)
+	await _snap("special3")
+	g.pick(1)                                                    # the chosen card lingers over the hunt for a blink
+	for i in 3: await get_tree().process_frame
+	await _snap("picked")
+	await _hold(500)
+	g.togglePause()
+	await _hold(200)
+	await _snap("pause")
+	g.togglePause()
+	g.h.hp = 0
+	await _hold(400)
+	await _snap("over")
+	get_tree().quit()
 
 # ---- ui=1: drive the hunt with synthetic mouse and key events and check what happens ----
 func _click(p: Vector2) -> void:

@@ -18,12 +18,18 @@ const ORANGE := Color("ef7d57")
 const DIM := Color("b9c4d8")
 const QUIET := Color("d5dcea")
 const DARK := Color(15 / 255.0, 16 / 255.0, 28 / 255.0, .72)
+## The four kinds of level-up card. Art: assets/ui/ui_*_<art>.png (tools/make_card_art.py).
+## plate = lower half, upper = behind the medallion, band = the name plate, line = its edges, num = figures in the effect text, glow = outline and light.
 const CARD_LOOK := {
-	"": { "border": Color("f4f4f4"), "bw": 2, "ring": Color(0, 0, 0, 0), "bg": Color("1a1c2c"), "shine": Color("2a3166"), "icbg": Color("29366f"), "icbd": Color("566c86"), "name": Color("ffcd75"), "desc": Color("b9c4d8"), "tag": Color("ffcd75") },
-	"rare": { "border": Color("ffcd75"), "bw": 3, "ring": Color("5d275d"), "bg": Color("3b1d4a"), "shine": Color("7a3a8c"), "icbg": Color("5d275d"), "icbd": Color("ffcd75"), "name": Color("ffffff"), "desc": Color("ffcd75"), "tag": Color("ffcd75") },
-	"passive": { "border": Color("73eff7"), "bw": 3, "ring": Color("257179"), "bg": Color("12324a"), "shine": Color("257179"), "icbg": Color("257179"), "icbd": Color("73eff7"), "name": Color("ffffff"), "desc": Color("73eff7"), "tag": Color("73eff7") },
-	"strat": { "border": Color("f4f4f4"), "bw": 3, "ring": Color("ffcd75"), "bg": Color("6e4a1e"), "shine": Color("b98a45"), "icbg": Color("6e4a1e"), "icbd": Color("f4f4f4"), "name": Color("ffffff"), "desc": Color("fff5d6"), "tag": Color("f4f4f4") },
+	"": { "art": "common", "plate": Color("171b33"), "upper": Color("222a52"), "band": Color("0f1226"), "line": Color("566c86"), "name": Color("f4f4f4"), "desc": Color("b9c4d8"), "num": Color("ffcd75"), "glow": Color("ffcd75"), "tagfg": Color("1a1c2c"), "special": false },
+	"rare": { "art": "rare", "plate": Color("2a1438"), "upper": Color("4a2262"), "band": Color("1b0c27"), "line": Color("c8862e"), "name": Color("fff1b8"), "desc": Color("ffcd75"), "num": Color("ffffff"), "glow": Color("ffcd75"), "tagfg": Color("3b1d0a"), "special": true },
+	"passive": { "art": "passive", "plate": Color("0e2437"), "upper": Color("17425c"), "band": Color("091a29"), "line": Color("3b9ab0"), "name": Color("ffffff"), "desc": Color("a6f3f7"), "num": Color("ffffff"), "glow": Color("73eff7"), "tagfg": Color("0b2a3a"), "special": true },
+	"strat": { "art": "strat", "plate": Color("2b1a0e"), "upper": Color("5c3c17"), "band": Color("1d1107"), "line": Color("b0483c"), "name": Color("ffffff"), "desc": Color("ffd9b0"), "num": Color("ffcd75"), "glow": Color("ef7d57"), "tagfg": Color("f4f4f4"), "special": true },
 }
+const MEDAL := { "l": { "box": 90.0, "tex": 104.0, "gear": 94.0, "isc": 3 }, "s": { "box": 62.0, "tex": 74.0, "gear": 66.0, "isc": 2 } }
+const ENTER_MS := 200          ## a card's entrance
+const ENTER_GAP := 70          ## between one card's entrance and the next
+const GHOST_MS := 320          ## the chosen card lingers this long over the hunt
 
 var g
 var U := 1.0
@@ -47,6 +53,13 @@ var _banner_a := 0.0
 var _last_ms := 0
 var _cards_y := 0.0
 var _card_h := 0.0
+var _cl := {}                  ## the skeleton shared by the cards on screen: med (size key), mcy, band_y, name_h
+var _ov_t0 := 0                ## when the overlay opened (entrance animation)
+var _sb := {}
+var _auto_row := false         ## the level-up panel was laid out with the countdown row
+var fx: Control                ## the chosen card, for a moment after the overlay closed
+var pick_i := -1               ## set by the game just before it closes the level-up overlay: the card that was taken
+var _ghost := {}
 
 func _ready() -> void:
 	base = Control.new()
@@ -67,9 +80,16 @@ func _ready() -> void:
 		var b := _btn("", _want.bind(i))
 		b.bg = PAPER; b.fg = INK; b.border = GOLD; b.sub = "QER"[i]
 		b_st.append(b)
+	fx = Control.new()
+	fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fx.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	fx.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	fx.draw.connect(_paint_ghost)
+	add_child(fx)
 	ov = Control.new()
 	ov.mouse_filter = Control.MOUSE_FILTER_STOP
 	ov.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	ov.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	ov.visible = false
 	ov.draw.connect(_paint_ov)
 	add_child(ov)
@@ -100,6 +120,7 @@ func layout() -> void:
 	uw = floor(sz.x / U); uh = floor(sz.y / U)
 	_place(base, 0, 0, uw, uh)
 	_place(ov, 0, 0, uw, uh)
+	_place(fx, 0, 0, uw, uh)
 	_place(b_pause, uw - 10 - 34, 18, 34, 34)
 	_place(b_mute, uw - 10 - 34 - 8 - 34, 18, 34, 34)
 	_place(b_auto, uw - 12 - 84, uh - 16 - 38, 84, 38)
@@ -185,7 +206,12 @@ func refresh() -> void:
 			b_st[i].pulse = b_st[i].cd == 0.0
 	for b in [b_mute, b_pause, b_auto, b_roll, b_st[0], b_st[1], b_st[2]]: b.queue_redraw()
 	base.queue_redraw()
+	if not _ghost.is_empty():
+		if now - int(_ghost.t0) >= GHOST_MS: _ghost = {}
+		fx.queue_redraw()
 	if ov.visible:
+		if ov_mode == "lvl" and g.auto != _auto_row:               # the countdown row comes and goes with auto
+			_layout_ov()
 		ov.queue_redraw()
 		for b in ov_btns: b.queue_redraw()
 
@@ -258,6 +284,11 @@ func _paint_hud() -> void:
 # overlays: level up, pause, result
 # =====================================================================================
 func open_overlay(mode: String) -> void:
+	if ov_mode == "lvl" and mode == "" and pick_i >= 0 and pick_i < ov_btns.size() and pick_i < g.choices.size():
+		var pb: Control = ov_btns[pick_i]
+		_ghost = { "card": g.choices[pick_i], "i": pick_i, "pos": pb.position, "size": pb.size, "cl": _cl, "t0": Time.get_ticks_msec() }
+	pick_i = -1
+	_ov_t0 = Time.get_ticks_msec()
 	for b in ov_btns: b.queue_free()
 	ov_btns = []
 	ov_mode = mode
@@ -266,6 +297,7 @@ func open_overlay(mode: String) -> void:
 	if mode == "lvl":
 		for i in g.choices.size():
 			var b := _btn("", g.pick.bind(i), ov)
+			b.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 			b.painter = _paint_card.bind(i)
 			ov_btns.append(b)
 	elif mode == "pause":
@@ -296,37 +328,55 @@ func _card_metrics() -> Dictionary:
 	var narrow: bool = uw < 560
 	var n: int = g.choices.size()
 	var cols: int = 2 if narrow and n == 4 else maxi(1, n)
-	var pad: float = 10.0 if narrow else 20.0
-	var gap: float = 6.0 if narrow else 10.0
-	var pw: float = minf(760.0, uw - (16 if narrow else 32))
-	var cw: float = minf(176.0, floor((pw - 2 * pad - gap * (cols - 1)) / cols))
-	var isc: int = 2 if narrow else 3
-	var ib: float = 18 * isc + 8
-	var top: float = 16.0 if narrow else 20.0
-	var ch: float = 158.0 if narrow else 184.0
+	var rows: int = int(ceil(n / float(cols)))
+	var pad: float = 10.0 if narrow else 16.0
+	var gap: float = 8.0 if narrow else 10.0
+	var rgap: float = gap + 12                                   # between two rows: room for the tag and the key cap
+	var pw: float = minf(760.0, uw - (16 if narrow else 24))
+	var cw: float = minf(216.0 if rows > 1 else 176.0, floor((pw - 2 * pad - gap * (cols - 1)) / cols))
+	var fs: int = 24 if tw(g.lvl_title, 24) <= pw - 96 else 12
+	var head: float = 14 + (28 if fs == 24 else 16) + 12
+	var note_h: float = (mh(g.lvl_note, pw - 2 * pad - 8) + 5) if g.lvl_note != "" else 0.0
+	var chrome: float = head + note_h + 20 + 14 + (22 if g.auto else 0) + 10   # everything of the panel that is not a card
+	var room: float = uh - 8 - chrome - (rows - 1) * rgap
+	# every card of a hand shares one skeleton, so medallions and name plates line up
+	var name_h := 0.0
+	var desc_h := 0.0
 	for c in g.choices:
-		var hh: float = top + ib + 8 + mh(c.n, cw - 12) + 5 + mh(c.d, cw - 12) + 8 + 16 + 10
-		ch = maxf(ch, hh)
-	return { "cols": cols, "pad": pad, "gap": gap, "pw": pw, "cw": cw, "isc": isc, "ib": ib, "top": top, "ch": ceil(ch), "rows": int(ceil(n / float(cols))) }
+		name_h = maxf(name_h, mh(c.n, cw - 22) + 7)
+		desc_h = maxf(desc_h, mh(c.d, cw - 22) - 5)
+	var med := "l"
+	var need := 0.0
+	for mk in ["l", "s"]:
+		med = mk
+		need = 13 + float(MEDAL[mk].box) + 6 + name_h + 6 + desc_h + 8 + 15       # rim, medallion, name plate, effect, key cap
+		if cw >= 124 and rows * need <= room: break
+	# portrait screens have height to spare: taller cards
+	var want: float = (round(cw * 1.36) if rows == 1 else round(cw * 1.1)) if narrow else 196.0
+	var ch: float = ceil(maxf(need, minf(want, floor(room / rows))))
+	var mex: float = floor((ch - need) * .45)                         # spare height: part of it around the medallion
+	var cl := { "med": med, "mcy": 13 + floor(mex / 2) + float(MEDAL[med].box) / 2, "band_y": 13 + float(MEDAL[med].box) + mex + 6, "name_h": name_h }
+	return { "cols": cols, "rows": rows, "pad": pad, "gap": gap, "rgap": rgap, "pw": pw, "cw": cw, "ch": ch, "cl": cl, "fs": fs, "head": head, "note_h": note_h, "chrome": chrome }
 
 func _lvl_title_fs() -> int:
-	return 24 if tw(g.lvl_title, 24) <= panel.size.x - 20 else 12
+	return 24 if tw(g.lvl_title, 24) <= panel.size.x - 96 else 12
 
 func _layout_ov() -> void:
 	if ov_mode == "lvl":
 		var m := _card_metrics()
-		var note_h: float = (mh(g.lvl_note, m.pw - 2 * m.pad) + 6) if g.lvl_note != "" else 0.0
-		var cards_h: float = m.rows * m.ch + (m.rows - 1) * (m.gap + 10)
-		var ph: float = 22 + 30 + note_h + 18 + cards_h + 12 + 16 + 18
-		panel = Rect2(round(uw / 2 - m.pw / 2), maxf(8.0, round(uh / 2 - ph / 2)), m.pw, ph)
-		_cards_y = panel.position.y + 22 + 30 + note_h + 18
+		var cards_h: float = m.rows * m.ch + (m.rows - 1) * m.rgap
+		var ph: float = m.chrome + cards_h
+		panel = Rect2(round(uw / 2 - m.pw / 2), maxf(4.0, round(uh / 2 - ph / 2)), m.pw, ph)
+		_cards_y = panel.position.y + m.head + m.note_h + 20
 		_card_h = m.ch
+		_cl = m.cl
+		_auto_row = g.auto
 		for i in ov_btns.size():
 			var row: int = i / int(m.cols)
 			var in_row: int = mini(int(m.cols), ov_btns.size() - row * int(m.cols))
 			var roww: float = in_row * m.cw + (in_row - 1) * m.gap
 			var x: float = uw / 2 - roww / 2 + (i % int(m.cols)) * (m.cw + m.gap)
-			_place(ov_btns[i], x, _cards_y + row * (m.ch + m.gap + 10), m.cw, m.ch)
+			_place(ov_btns[i], x, _cards_y + row * (m.ch + m.rgap), m.cw, m.ch)
 	elif ov_mode == "pause":
 		var pw: float = minf(440.0, uw - 32)
 		var ph := 22 + 30 + 14 + 40 + 24.0
@@ -352,29 +402,78 @@ func _layout_ov() -> void:
 		panel = Rect2(round(uw / 2 - pw / 2), maxf(8.0, round(uh / 2 - ph / 2)), pw, ph)
 		_row(ov_btns, panel.end.y - 24 - 40)
 
-func _paint_panel(c: Control) -> void:
+# ---- pixel-art pieces (assets/ui) ----
+## A 9-patch (or, with my = 0, a 3-slice) of assets/ui/<key>.png, cached.
+func _box(key: String, mx: int, my: int) -> StyleBoxTexture:
+	if not _sb.has(key):
+		var sb := StyleBoxTexture.new()
+		sb.texture = Art.tex("ui/" + key)
+		sb.texture_margin_left = mx; sb.texture_margin_right = mx
+		sb.texture_margin_top = my; sb.texture_margin_bottom = my
+		_sb[key] = sb
+	return _sb[key]
+
+func _nine(ci: CanvasItem, key: String, r: Rect2, mx: int, my: int, mod: Color = Color.WHITE) -> void:
+	var sb := _box(key, mx, my)
+	sb.modulate_color = mod
+	sb.draw(ci.get_canvas_item(), r)
+
+## The brass-rimmed plate all overlays sit on. head = height of the lit title band.
+func _paint_panel(c: Control, head: float = 50.0) -> void:
 	var p := panel
-	c.draw_rect(Rect2(p.position + Vector2(9, 9), p.size), Color(0, 0, 0, .45))
-	c.draw_rect(p.grow(6), PAPER)
-	c.draw_rect(p.grow(3), INK)
-	c.draw_rect(p, NAVY)
+	c.draw_rect(Rect2(p.position + Vector2(1, 2), p.size + Vector2(10, 12)), Color(0, 0, 0, .5))
+	_nine(c, "ui_panel", p.grow(6), 16, 16)
+	c.draw_rect(Rect2(p.position, Vector2(p.size.x, head)), Color("29366f"))
+	c.draw_texture_rect(Art.tex("ui/ui_dither"), Rect2(p.position.x, p.position.y + head, p.size.x, 2), true, Color("29366f"))
+	c.draw_rect(Rect2(p.position, Vector2(p.size.x, 1)), Color(0, 0, 0, .35))      # the rim's shadow on the plate
+	c.draw_rect(Rect2(p.position, Vector2(1, p.size.y)), Color(0, 0, 0, .25))
+
+## Title with a rule and a small gear on either side.
+func _paint_title(c: Control, s: String, y: float, fs: int) -> void:
+	var cx: float = round(uw / 2)
+	tx(c, s, cx, y, GOLD, fs, 1, 2 if fs == 24 else 1)
+	var half: float = ceil(tw(s, fs) / 2)
+	var my: float = y + (15.0 if fs == 24 else 8.0)
+	var x0: float = panel.position.x + 14
+	var x1: float = cx - half - 30
+	if x1 - x0 < 6: return
+	for sd in [-1.0, 1.0]:
+		var gx: float = cx + sd * (half + 20)
+		c.draw_texture(Art.tex("ui/ui_title_gear"), Vector2(gx - 8, my - 8))
+		var lx: float = x0 if sd < 0 else uw - x1
+		c.draw_rect(Rect2(lx, my, x1 - x0, 1), Color("c8862e"))
+		c.draw_rect(Rect2(lx, my + 1, x1 - x0, 1), Color(0, 0, 0, .4))
+		c.draw_rect(Rect2((x0 - 1) if sd < 0 else (uw - x0 - 2), my - 1, 3, 3), GOLD)
 
 func _paint_ov() -> void:
 	if ov_mode == "" or g == null: return
 	var c := ov
-	c.draw_rect(Rect2(0, 0, uw, uh), DARK)
-	_paint_panel(c)
+	var age: int = Time.get_ticks_msec() - _ov_t0
+	c.draw_rect(Rect2(0, 0, uw, uh), Color(10 / 255.0, 11 / 255.0, 22 / 255.0, .78 if age >= 90 or ov_mode != "lvl" else .45))
 	var cx: float = uw / 2
 	var y: float = panel.position.y + 22
 	if ov_mode == "lvl":
-		tx(c, g.lvl_title, cx, y, GOLD, _lvl_title_fs(), 1, 2)
-		if g.lvl_note != "": mtx(c, g.lvl_note, panel.position.x + 10, y + 32, panel.size.x - 20, DIM)
-		if g.auto: tx(c, "자동 선택까지 %d초" % int(ceil(maxf(0.0, g.pickT))), cx, panel.end.y - 18 - 14, DIM, 12, 1, 0)
+		var fs := _lvl_title_fs()
+		var head: float = 14 + (28 if fs == 24 else 16) + 12
+		_paint_panel(c, head)
+		_paint_title(c, g.lvl_title, panel.position.y + 14, fs)
+		if g.lvl_note != "": mtx(c, g.lvl_note, panel.position.x + 14, panel.position.y + head + 8, panel.size.x - 28, DIM)
+		if g.auto:
+			var ay: float = panel.end.y - 10 - 20
+			tx(c, "자동 선택까지 %d초" % int(ceil(maxf(0.0, g.pickT))), cx, ay, DIM, 12, 1, 0)
+			var bx: float = round(cx - 48)                           # the time left, draining
+			c.draw_rect(Rect2(bx - 1, ay + 17, 98, 5), Color("0f101c"))
+			c.draw_rect(Rect2(bx, ay + 18, 96, 3), Color("333c57"))
+			var fw: float = round(96 * clampf(g.pickT / 5.0, 0.0, 1.0) / 2) * 2
+			c.draw_rect(Rect2(bx, ay + 18, fw, 3), Color("c8862e"))
+			c.draw_rect(Rect2(bx, ay + 18, fw, 1), GOLD)
 	elif ov_mode == "pause":
-		tx(c, "일시정지", cx, y, GOLD, 24, 1, 2)
+		_paint_panel(c)
+		_paint_title(c, "일시정지", y - 10, 24)
 	elif ov_mode == "over":
+		_paint_panel(c)
 		var o: Dictionary = g.over_info
-		tx(c, "사냥 종료", cx, y, GOLD, 24, 1, 2)
+		_paint_title(c, "사냥 종료", y - 10, 24)
 		y += 38
 		tx(c, "쓰러져도 끝은 아니다.", cx, y, QUIET, 12, 1, 0)
 		tx(c, "모은 것은 남는다.", cx, y + 20, QUIET, 12, 1, 0)
@@ -389,69 +488,152 @@ func _paint_ov() -> void:
 			mtx(c, l, panel.position.x + 20, y, panel.size.x - 40, GOLD)
 			y += mh(l, panel.size.x - 40) + 4
 
+# =====================================================================================
+# level-up cards
+# =====================================================================================
+## Entrance: card i waits its turn, then rises into place with a small overshoot. Returns its y offset, or -1000 while unseen.
+func _enter_off(i: int) -> float:
+	var t: float = (Time.get_ticks_msec() - _ov_t0 - i * ENTER_GAP) / float(ENTER_MS)
+	if t < 0: return -1000.0
+	if t >= 1: return 0.0
+	var e: float = 1.0 - pow(1.0 - t, 3.0) + sin(t * PI) * .18       # ease out, 3 px past, back
+	return round(18.0 * (1.0 - e))
+
 func _paint_card(b: Control, i: int) -> void:
 	if i >= g.choices.size(): return
-	var card: Dictionary = g.choices[i]
+	var off := _enter_off(i)
+	if off < -999: return
+	var t: float = (Time.get_ticks_msec() - _ov_t0 - i * ENTER_GAP) / float(ENTER_MS)
+	_draw_card(b, g.choices[i], i, b.size, Vector2(0, off), b.hover, _cl, 1.0 if t < .3 else 0.0)
+
+## The chosen card stays for a blink over the hunt: flashes, drifts up, thins out.
+func _paint_ghost() -> void:
+	if _ghost.is_empty(): return
+	var t: float = (Time.get_ticks_msec() - int(_ghost.t0)) / float(GHOST_MS)
+	if t >= 1: return
+	fx.modulate.a = 1.0 if t < .5 else (.66 if t < .75 else .33)
+	var p: Vector2 = _ghost.pos
+	_draw_card(fx, _ghost.card, _ghost.i, _ghost.size, p + Vector2(0, -round(t * 12.0) - 3), true, _ghost.cl, 1.0 if t < .2 else (.4 if t < .4 else 0.0))
+
+## Effect text, centred line by line; the figures ("+1", "-20%", "6초간") stand out in their own colour.
+func _effect(ci: CanvasItem, s: String, x: float, y: float, w: float, col: Color, num: Color) -> void:
+	var sp := tw(" ")
+	for l in kwrap(s, w):
+		var words: PackedStringArray = l.split(" ")
+		var total: float = sp * (words.size() - 1)
+		for wd in words: total += tw(wd)
+		var px: float = round(x + w / 2 - total / 2)
+		for wd in words:
+			var c0: int = wd.unicode_at(0) if wd != "" else 0
+			var c1: int = wd.unicode_at(1) if wd.length() > 1 else 0
+			var fig: bool = (c0 >= 48 and c0 <= 57) or ((c0 == 43 or c0 == 45) and c1 >= 48 and c1 <= 57)
+			tx(ci, wd, px, y, num if fig else col, 12, 0, 0)
+			px += tw(wd) + sp
+		y += 17.0
+
+## One card, drawn on ci at pos. flash 0..1 = white light over it (entrance, pick).
+func _draw_card(ci: CanvasItem, card: Dictionary, i: int, sz: Vector2, pos: Vector2, hover: bool, cl: Dictionary, flash: float) -> void:
 	var L: Dictionary = CARD_LOOK[card.get("cls", "")]
-	var w := b.size.x; var h := b.size.y
-	var narrow: bool = uw < 560
-	var bw: int = L.bw
-	var lift: float = -4.0 if b.hover else 0.0
-	b.draw_set_transform(Vector2(0, lift))
-	var isc0: int = 2 if narrow else 3
-	var head: float = (16.0 if narrow else 20.0) + 18 * isc0 + 8 + 6      # the lit band behind the icon
-	b.draw_rect(Rect2(4, 5, w, h), Color(0, 0, 0, .55))
-	if L.ring.a > 0: b.draw_rect(Rect2(-2, -2, w + 4, h + 4), L.ring)
-	b.draw_rect(Rect2(0, 0, w, h), GOLD if b.hover and bw == 2 else L.border)
-	var inner := Rect2(bw, bw, w - 2 * bw, h - 2 * bw)
-	b.draw_rect(inner, L.bg)
-	b.draw_rect(Rect2(bw, bw, w - 2 * bw, head - bw), Color(L.shine.r, L.shine.g, L.shine.b, .55))
-	b.draw_rect(Rect2(bw, head, w - 2 * bw, 1), Color(L.tag.r, L.tag.g, L.tag.b, .45))
-	b.draw_rect(Rect2(bw, head + 1, w - 2 * bw, 2), Color(0, 0, 0, .25))
-	if bw > 2:                                                   # special card: a thin band of light sweeps across
-		var p: float = fmod(Time.get_ticks_msec() / 2200.0 + i * .13, 1.0)
-		var cxp: float = -w * .3 + p * w * 1.6
-		for k in 3:
-			var x0: float = cxp + (k - 1) * 5.0
-			var xa: float = clampf(x0, bw, w - bw); var xb: float = clampf(x0 + 5.0, bw, w - bw)
-			if xb > xa: b.draw_rect(Rect2(xa, bw, xb - xa, h - 2 * bw), Color(1, 1, 1, .16 if k == 1 else .07))
-	# bevel: light from the top left
-	b.draw_rect(Rect2(bw, bw, w - 2 * bw, 1), Color(1, 1, 1, .22))
-	b.draw_rect(Rect2(bw, bw, 1, h - 2 * bw), Color(1, 1, 1, .12))
-	b.draw_rect(Rect2(bw, h - bw - 3, w - 2 * bw, 3), Color(0, 0, 0, .35))
-	b.draw_rect(Rect2(w - bw - 1, bw, 1, h - 2 * bw), Color(0, 0, 0, .3))
-	# corner marks in the card's own colour
-	var ac := Color(L.tag.r, L.tag.g, L.tag.b, .9)
-	var o: float = bw + 3
-	for cxy in [Vector2(o, o), Vector2(w - o, o), Vector2(o, h - o), Vector2(w - o, h - o)]:
-		var dx: float = 1.0 if cxy.x < w / 2 else -1.0
-		var dy: float = 1.0 if cxy.y < h / 2 else -1.0
-		b.draw_rect(Rect2(minf(cxy.x, cxy.x + dx * 5), cxy.y - (0 if dy > 0 else 1), 5, 1), ac)
-		b.draw_rect(Rect2(cxy.x - (0 if dx > 0 else 1), minf(cxy.y, cxy.y + dy * 5), 1, 5), ac)
-	if card.has("tag"):
+	var art: String = L.art
+	var med: String = cl.med
+	var M: Dictionary = MEDAL[med]
+	var w := sz.x; var h := sz.y
+	var now := Time.get_ticks_msec()
+	var special: bool = L.special
+	var glow: Color = L.glow
+	if hover: pos.y -= 3
+	ci.draw_set_transform(pos)
+	# shadow: further away while lifted
+	var so: float = 6.0 if hover else 3.0
+	ci.draw_rect(Rect2(so, so + 1, w, h), Color(0, 0, 0, .5))
+	# light around the rim
+	var full := Rect2(-2, -2, w + 4, h + 4)
+	if hover:
+		_nine(ci, "ui_card_sel", full.grow(1), 14, 14, Color(glow.r, glow.g, glow.b, .5))
+		_nine(ci, "ui_card_sel", full, 14, 14, PAPER)
+	elif special:
+		if art == "rare":                                           # the gold breathes
+			_nine(ci, "ui_card_sel", full, 14, 14, [Color("a86a22"), Color("e0a850"), Color("fff1b8"), Color("e0a850")][(now / 240 + i) % 4])
+		else:
+			_nine(ci, "ui_card_sel", full, 14, 14, Color(glow.r, glow.g, glow.b, .6))
+	# the plate: lit upper half for the medallion, dark lower half for the text; stepped with a dither row
+	var band_y: float = cl.band_y
+	var name_h: float = cl.name_h
+	var dit := Art.tex("ui/ui_dither")
+	var upper: Color = L.upper
+	if hover: upper = upper.lightened(.1)
+	ci.draw_rect(Rect2(4, 4, w - 8, h - 8), L.plate)
+	ci.draw_rect(Rect2(4, 4, w - 8, band_y - 4), upper)
+	ci.draw_texture_rect(dit, Rect2(7, band_y - 10, w - 14, 10), true, Color(L.plate.r, L.plate.g, L.plate.b, .55))
+	ci.draw_texture_rect(dit, Rect2(7, h - 17, w - 14, 10), true, Color(0, 0, 0, .3))
+	ci.draw_rect(Rect2(7, 7, w - 14, 2), Color(0, 0, 0, .3))                       # the rim's shadow
+	ci.draw_rect(Rect2(7, 9, 1, h - 16), Color(0, 0, 0, .2))
+	# medallion: halo, clock face and ring; the gear's teeth turn around it
+	var mcx: float = round(w / 2)
+	var mcy: float = cl.mcy
+	var mt: float = M.tex
+	ci.draw_texture(Art.tex("ui/ui_medal_%s_%s" % [art, med]), Vector2(mcx - mt / 2, mcy - mt / 2))
+	var gs: float = M.gear
+	var gf: int = (now / (40 if hover else 110) + i * 3) % 8
+	ci.draw_texture_rect_region(Art.tex("ui/ui_gear_%s_%s" % [art, med]), Rect2(mcx - gs / 2, mcy - gs / 2, gs, gs), Rect2(gf * gs, 0, gs, gs))
+	var isz: float = 18.0 * int(M.isc)
+	ci.draw_texture_rect(Art.tex("icons/" + String(card.ic)), Rect2(mcx - isz / 2, mcy - isz / 2, isz, isz), false)
+	# name plate
+	var line: Color = L.line
+	ci.draw_rect(Rect2(7, band_y, w - 14, name_h), L.band)
+	ci.draw_rect(Rect2(7, band_y, w - 14, 1), line)
+	ci.draw_rect(Rect2(7, band_y + name_h - 1, w - 14, 1), line)
+	ci.draw_rect(Rect2(7, band_y + name_h, w - 14, 2), Color(0, 0, 0, .3))
+	for rx in [10.0, w - 12.0]:
+		ci.draw_rect(Rect2(rx, round(band_y + name_h / 2) - 1, 2, 2), line)
+	var nh: float = mh(card.n, w - 22) - 5
+	mtx(ci, card.n, 11, band_y + round((name_h - nh) / 2) - 1, w - 22, L.name, 12, 1)
+	# effect, centred in what is left
+	var dh: float = mh(card.d, w - 22) - 5
+	var d0: float = band_y + name_h + 4
+	var d1: float = h - 21
+	_effect(ci, card.d, 11, round((d0 + d1 - dh) / 2), w - 22, L.desc, L.num)
+	# special cards: a band of light crosses the plate now and then
+	if special:
+		var ph: float = fmod(now / 3400.0 + i * .23, 1.0) * 4.0             # 0..1 = crossing, then rest
+		if ph < 1.0:
+			var sx: float = -h * .5 - 20 + ph * (w + h * .5 + 40)
+			var yy := 7.0
+			while yy < h - 7:
+				var x0: float = round(sx + (h - yy) * .5)
+				var xa: float = clampf(x0, 7, w - 7); var xb: float = clampf(x0 + 14, 7, w - 7)
+				if xb > xa: ci.draw_rect(Rect2(xa, yy, xb - xa, minf(4, h - 7 - yy)), Color(1, 1, 1, .1))
+				xa = clampf(x0 + 4, 7, w - 7); xb = clampf(x0 + 9, 7, w - 7)
+				if xb > xa: ci.draw_rect(Rect2(xa, yy, xb - xa, minf(4, h - 7 - yy)), Color(1, 1, 1, .12))
+				yy += 4
+	# the rim
+	_nine(ci, "ui_card_" + art, full, 14, 14)
+	if art == "strat":                                           # boiler plate: rivets along the top and bottom
+		var nr: int = maxi(2, int(round((w - 40) / 22.0)))
+		for k in nr + 1:
+			var rx: float = round(20 + (w - 43) * k / float(nr))
+			for ry in [1.0, h - 5.0]:
+				ci.draw_rect(Rect2(rx, ry, 4, 4), Color("3a141c"))
+				ci.draw_rect(Rect2(rx + 1, ry + 1, 2, 2), GOLD)
+				ci.draw_rect(Rect2(rx + 1, ry + 1, 1, 1), Color("fff1b8"))
+	if art == "rare":                                            # glints on the gold
+		var pts := [Vector2(13, 3), Vector2(w - 5, round(h * .3)), Vector2(4, round(h * .68)), Vector2(w - 16, h - 4)]
+		for k in pts.size():
+			var sp: int = (now / 90 + k * 9) % 36
+			if sp < 5:
+				var q: Vector2 = pts[k]
+				var arm: float = [0.0, 1.0, 2.0, 1.0, 0.0][sp]
+				ci.draw_rect(Rect2(q.x - arm, q.y, 2 * arm + 1, 1), Color.WHITE)
+				ci.draw_rect(Rect2(q.x, q.y - arm, 1, 2 * arm + 1), Color.WHITE)
+	# tag: a ribbon / plate over the top edge
+	if card.has("tag") and art != "common":
 		var tg: String = card.tag
-		var tgw: float = tw(tg) + 14
-		b.draw_rect(Rect2(round(w / 2 - tgw / 2) + 2, -8, tgw, 16), Color.BLACK)
-		b.draw_rect(Rect2(round(w / 2 - tgw / 2), -10, tgw, 16), L.tag)
-		tx(b, tg, w / 2, -10, INK, 12, 1, 0)
-	var isc: int = 2 if narrow else 3
-	var ib: float = 18 * isc + 8
-	var y: float = 16.0 if narrow else 20.0
-	var ix: float = round(w / 2 - ib / 2)
-	b.draw_rect(Rect2(ix + 2, y + 2, ib, ib), Color.BLACK)
-	b.draw_rect(Rect2(ix, y, ib, ib), L.icbd)
-	b.draw_rect(Rect2(ix + 2, y + 2, ib - 4, ib - 4), L.icbg)
-	b.draw_texture_rect(Art.tex("icons/" + String(card.ic)), Rect2(ix + 4, y + 4, 18 * isc, 18 * isc), false)
-	y += ib + 8
-	y = head + 9
-	mtx(b, card.n, 6, y, w - 12, L.name)
-	y += mh(card.n, w - 12) + 4
-	b.draw_rect(Rect2(round(w / 2 - 14), y, 28, 1), Color(L.tag.r, L.tag.g, L.tag.b, .6))   # a short rule between name and effect
-	b.draw_rect(Rect2(round(w / 2 - 1), y - 1, 3, 3), ac)
-	y += 7
-	mtx(b, card.d, 8, y, w - 16, L.desc)
-	var kx: float = round(w / 2 - 11)
-	b.draw_rect(Rect2(kx, h - 9 - 16, 22, 16), Color(L.tag.r, L.tag.g, L.tag.b, .7))
-	b.draw_rect(Rect2(kx + 1, h - 9 - 15, 20, 14), Color("12142a"))
-	tx(b, str(i + 1), w / 2, h - 9 - 16, PAPER, 12, 1, 0)
-	b.draw_set_transform(Vector2.ZERO)
+		var tgw: float = round(tw(tg)) + (26 if art == "rare" else 20)
+		_nine(ci, "ui_tag_" + art, Rect2(round(w / 2 - tgw / 2), -8, tgw, 18), 11, 0)
+		tx(ci, tg, round(w / 2), -7 if art == "rare" else -6, L.tagfg, 12, 1, 0)
+	# key hint: a small cap let into the bottom edge
+	ci.draw_texture(Art.tex("ui/ui_key_" + art), Vector2(round(w / 2) - 9, h - 12))
+	tx(ci, str(i + 1), round(w / 2), h - 12, DIM if not hover else PAPER, 12, 1, 0)
+	if flash > 0:
+		ci.draw_rect(Rect2(1, 1, w - 2, h - 2), Color(1, 1, 1, .55 * flash))
+	ci.draw_set_transform(Vector2.ZERO)

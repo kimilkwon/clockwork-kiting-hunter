@@ -491,6 +491,7 @@ func openLevel(gift: int = 0) -> void:
 func pick(i: int) -> void:
 	if state != "levelup" or i < 0 or i >= choices.size(): return
 	_apply(choices[i])
+	hud.pick_i = i
 	hud.open_overlay("")
 	state = "play"
 	h.inv = maxf(h.inv, .5)
