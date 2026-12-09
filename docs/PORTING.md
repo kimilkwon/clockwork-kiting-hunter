@@ -19,4 +19,8 @@
 - `assets/sprite_sizes.json`: logical sizes.
 
 ## Rendering
-The web game draws on a low-res canvas scaled by an integer S = clamp(floor(min(w,h)/150), 2, 4). In Godot the hunt draws in logical pixels on a Node2D scaled by S; UI is Control nodes with the Galmuri11 pixel font.
+The web game draws on a low-res canvas scaled by an integer S = clamp(floor(min(w,h)/150), 2, 4). In Godot the hunt world is drawn in logical pixels into a low-res SubViewport (`scripts/hunt/view.gd`) and shown scaled by S, so rotated things pixelate as on the web canvas. HUD and menus are Control nodes on CanvasLayers, scaled by an integer from the window size, with the Galmuri11 pixel font at 12/24 px.
+
+## Tests
+- `godot --headless --path . res://tests/menu_test.tscn -- size=1280x720` — menu, training, gear, quests.
+- `godot --path . res://tests/hunt_test.tscn -- ui=1` — hunt buttons and controls (needs a display; options at the top of `tests/hunt_test.gd`).
