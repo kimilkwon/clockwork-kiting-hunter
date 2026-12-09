@@ -302,7 +302,7 @@ func _menu_hero(v: Control, w: float) -> void:
 	var holder := Control.new()                               # the title bobs inside a fixed box
 	holder.custom_minimum_size = Vector2(w, 34)
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_title = Px.shadowed(Px.label("도트 카이팅 헌터", Data.C_GOLD, 24, 0, HORIZONTAL_ALIGNMENT_CENTER), 3)
+	_title = Px.shadowed(Px.label("태엽 헌터", Data.C_GOLD, 24, 0, HORIZONTAL_ALIGNMENT_CENTER), 3)
 	_title.size = Vector2(w, 30)
 	_title_y = 4.0
 	_title.position = Vector2(0, _title_y)

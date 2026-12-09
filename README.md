@@ -1,4 +1,4 @@
-# 도트 카이팅 헌터 (Clockwork Kiting Hunter)
+# 태엽 헌터 (Clockwork Hunter)
 
 태엽 왕국을 배경으로 한 도트 자동 사냥 카이팅 게임. **Godot 4.7** (GDScript, Compatibility 렌더러).
 
@@ -22,3 +22,7 @@
 | `docs/PORTING.md` | 이식 메모 |
 
 폰트: Galmuri11 (`fonts/Galmuri-LICENSE.txt`).
+
+## 아이콘
+`icon/icon.png`(프로젝트 아이콘), 안드로이드용 `icon/android_main_192.png` · `android_adaptive_fg_432.png` · `android_adaptive_bg_432.png`.
+`python3 tools/make_icon.py`로 다시 만들 수 있습니다. 후보 시안은 `store/`.

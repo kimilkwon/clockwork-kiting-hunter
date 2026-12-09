@@ -60,3 +60,18 @@ put(im, hero, 20, 42, 2); b = bow.rotate(35, expand=True, resample=Image.NEAREST
 for i, (x, y) in enumerate([(38, 31), (36, 33)]): d.rectangle([x, y, x + 1, y + 1], fill=PAPER if i == 0 else GOLD)
 save(im, 'icon_c_duel')
 print('ok')
+
+# ---- chosen: B. Project icon + Android adaptive icon (foreground keeps to the middle 2/3) ----
+os.makedirs(os.path.join(R, 'icon'), exist_ok=True)
+im, d = base(bg=BRASS)
+gear(d, 32, 32, 30, 16, DARKB, tooth=4); d.ellipse([5, 5, 59, 59], fill=GOLD); d.ellipse([8, 8, 56, 56], fill=NAVY)
+put(im, head, 32, 36, 3)
+im.resize((512, 512), Image.NEAREST).save(os.path.join(R, 'icon', 'icon.png'))
+im.resize((192, 192), Image.NEAREST).save(os.path.join(R, 'icon', 'android_main_192.png'))
+bgim, _ = base(bg=NAVY)
+bgim.resize((432, 432), Image.NEAREST).convert('RGB').save(os.path.join(R, 'icon', 'android_adaptive_bg_432.png'))
+M = 72                                    # 72x72 at 6x = 432; safe zone = middle 48
+fg = Image.new('RGBA', (M, M), (0, 0, 0, 0)); d = ImageDraw.Draw(fg)
+gear(d, 36, 36, 20, 14, DARKB, tooth=3); d.ellipse([18, 18, 54, 54], fill=GOLD); d.ellipse([20, 20, 52, 52], fill=NAVY)
+put(fg, head, 36, 38, 2)
+fg.resize((432, 432), Image.NEAREST).save(os.path.join(R, 'icon', 'android_adaptive_fg_432.png'))
