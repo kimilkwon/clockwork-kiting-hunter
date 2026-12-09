@@ -69,15 +69,15 @@ const UPG := [
 	{ "id": "knock", "ic": "knock", "n": "묵직한 볼트", "d": "볼트 넉백 +40%" },
 	{ "id": "magnet", "ic": "magnet", "n": "자석", "d": "보석 획득 범위 +40%" },
 ]
-const RARE_HP := { "id": "hp", "cls": "rare", "tag": "RARE", "ic": "hp", "n": "튼튼한 몸", "d": "최대 HP +3, 체력 3 회복" }
-const RARE_ROLL := { "id": "roll", "cls": "rare", "tag": "RARE", "ic": "roll", "n": "앞구르기", "d": "스킬 획득 · 구르는 동안 무적 (Shift / 버튼)" }
-const RARE_ROLLUP := { "id": "rollup", "cls": "rare", "tag": "RARE", "ic": "rollup", "n": "구르기 숙련", "d": "구르기 재사용 시간 -20%" }
-const PASSIVE_HOP := { "id": "hop", "cls": "passive", "tag": "PASSIVE", "ic": "hop", "n": "도약 사격", "d": "패시브 · 움직이며 쏠 때마다 이동 방향으로 도약" }
-const PASSIVE_HOPUP := { "id": "hopup", "cls": "passive", "tag": "PASSIVE", "ic": "hop", "n": "도약 강화", "d": "패시브 · 도약 거리 +25%" }
-const PASSIVE_BLADE := { "id": "blade", "cls": "passive", "tag": "PASSIVE", "ic": "blade", "n": "부메랑 칼", "d": "패시브 · 칼이 스스로 날아가 적을 베고 되돌아온다" }
-const PASSIVE_BLADEUP := { "id": "bladeup", "cls": "passive", "tag": "PASSIVE", "ic": "blade", "n": "부메랑 칼 강화", "d": "패시브 · 칼 +1자루, 피해 +25%" }
-const PASSIVE_ORBIT := { "id": "orbit", "cls": "passive", "tag": "PASSIVE", "ic": "orbit", "n": "도는 불기둥", "d": "패시브 · 불기둥 2개가 주위를 원형으로 돌며 닿는 적을 태운다" }
-const PASSIVE_ORBITUP := { "id": "orbitup", "cls": "passive", "tag": "PASSIVE", "ic": "orbit", "n": "도는 불기둥 강화", "d": "패시브 · 불기둥 +1개, 피해 +25%" }
+const RARE_HP := { "id": "hp", "cls": "rare", "tag": "희귀", "ic": "hp", "n": "튼튼한 몸", "d": "최대 HP +3, 체력 3 회복" }
+const RARE_ROLL := { "id": "roll", "cls": "rare", "tag": "희귀", "ic": "roll", "n": "앞구르기", "d": "스킬 획득 · 구르는 동안 무적 (Shift / 버튼)" }
+const RARE_ROLLUP := { "id": "rollup", "cls": "rare", "tag": "희귀", "ic": "rollup", "n": "구르기 숙련", "d": "구르기 재사용 시간 -20%" }
+const PASSIVE_HOP := { "id": "hop", "cls": "passive", "tag": "패시브", "ic": "hop", "n": "도약 사격", "d": "패시브 · 움직이며 쏠 때마다 이동 방향으로 도약" }
+const PASSIVE_HOPUP := { "id": "hopup", "cls": "passive", "tag": "패시브", "ic": "hop", "n": "도약 강화", "d": "패시브 · 도약 거리 +25%" }
+const PASSIVE_BLADE := { "id": "blade", "cls": "passive", "tag": "패시브", "ic": "blade", "n": "부메랑 칼", "d": "패시브 · 칼이 스스로 날아가 적을 베고 되돌아온다" }
+const PASSIVE_BLADEUP := { "id": "bladeup", "cls": "passive", "tag": "패시브", "ic": "blade", "n": "부메랑 칼 강화", "d": "패시브 · 칼 +1자루, 피해 +25%" }
+const PASSIVE_ORBIT := { "id": "orbit", "cls": "passive", "tag": "패시브", "ic": "orbit", "n": "도는 불기둥", "d": "패시브 · 불기둥 2개가 주위를 원형으로 돌며 닿는 적을 태운다" }
+const PASSIVE_ORBITUP := { "id": "orbitup", "cls": "passive", "tag": "패시브", "ic": "orbit", "n": "도는 불기둥 강화", "d": "패시브 · 불기둥 +1개, 피해 +25%" }
 
 const C_GOLD := Color("ffcd75")
 const C_ORANGE := Color("ef7d57")

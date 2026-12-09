@@ -22,10 +22,8 @@ func _gui_input(e: InputEvent) -> void:
 func _draw() -> void:
 	var sz := size
 	var a := 0.35 if from else 1.0
-	var col: Color = Px.C_LINE
-	if it != null: col = Color(Data.GRADES[it.g][1])
-	draw_rect(Rect2(Vector2.ZERO, sz), Color(col, a))
-	draw_rect(Rect2(3, 3, sz.x - 6, sz.y - 6), Color(Data.C_INK, 1.0))
+	var r := Rect2(Vector2.ZERO, sz)
+	Kit.slot(self, r, Color(Data.GRADES[it.g][1]) if it != null else Kit.LINE, a)      # the rim carries the grade
 	if from: draw_rect(Rect2(3, 3, sz.x - 6, sz.y - 6), Color(Px.C_OVER, 0.5))
 	var key := ""
 	if it != null: key = Data.SLOTS[it.s].ic
@@ -42,11 +40,6 @@ func _draw() -> void:
 		var p := Vector2(sz.x - 5 - w, sz.y - 6)
 		draw_string(f, p + Vector2(1, 1), tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0, 0, 0, a))
 		draw_string(f, p, tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(Data.C_PAPER, a))
-	if ok: _ring(Data.C_GREEN, 4.0 if int(Time.get_ticks_msec() / 300.0) % 2 == 0 else 2.0)      # web .tile.ok: pulsing green ring
-	elif sel: _ring(Data.C_PAPER, 2.0)
-
-func _ring(c: Color, w: float) -> void:
-	draw_rect(Rect2(-w, -w, size.x + 2 * w, w), c)
-	draw_rect(Rect2(-w, size.y, size.x + 2 * w, w), c)
-	draw_rect(Rect2(-w, 0, w, size.y), c)
-	draw_rect(Rect2(size.x, 0, w, size.y), c)
+	if ok:                                                       # valid merge target: a green outline, beating
+		Kit.ring(self, r.grow(1.0 if int(Time.get_ticks_msec() / 300.0) % 2 == 0 else 0.0), Data.C_GREEN)
+	elif sel: Kit.ring(self, r, Data.C_PAPER)

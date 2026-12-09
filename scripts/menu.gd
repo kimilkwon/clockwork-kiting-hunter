@@ -28,8 +28,12 @@ var panel: Control            ## the current screen (outer frame)
 var _scroll: ScrollContainer
 var _scroll_body: Control
 var _keep_scroll := false
-var _title: Label
-var _title_y := 0.0
+var _title: Label             ## the screen's title in the lit band
+var _title_text := ""
+var _bob := false             ## the main menu's title hops
+var _band: Control            ## what the lit band lies behind
+var _lb: Control              ## wide title bar: what stands left / right of the title
+var _rb: Control
 
 # gear screen state (web: gearMsg, gearSel, gearAsk, gearList, gDrag)
 var gear_msg := ""
@@ -45,10 +49,11 @@ func _ready() -> void:
 	root = Control.new()
 	root.name = "Root"
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	root.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	add_child(root)
 	dim = ColorRect.new()
 	dim.color = Px.C_OVER
-	dim.draw.connect(_draw_shadow)
 	root.add_child(dim)
 	get_viewport().size_changed.connect(_relayout)
 	_relayout()
@@ -94,8 +99,8 @@ func _unhandled_key_input(e: InputEvent) -> void:
 		_start()
 
 func _process(_dt: float) -> void:
-	if visible and _title != null and is_instance_valid(_title):      # web h1: bob 1.2s steps(2)
-		_title.position.y = _title_y - (3.0 if int(Time.get_ticks_msec() / 600.0) % 2 == 1 else 0.0)
+	if visible and _bob and _title != null and is_instance_valid(_title):      # web h1: bob 1.2s steps(2)
+		_title.position.y = -3.0 if int(Time.get_ticks_msec() / 600.0) % 2 == 1 else 0.0
 
 # ------------------------------------------------------------------ layout frame
 func _relayout() -> void:
@@ -121,7 +126,7 @@ func _build() -> void:
 		panel.name = "_old"
 		panel.visible = false
 		panel.queue_free()
-	panel = null; _scroll = null; _scroll_body = null; _title = null
+	panel = null; _scroll = null; _scroll_body = null; _title = null; _band = null; _lb = null; _rb = null; _bob = false
 	_tiles = []; gear_list = []
 	match screen:
 		"train": _build_train()
@@ -131,33 +136,79 @@ func _build() -> void:
 		_: _build_menu()
 	if _scroll != null and keep > 0: _scroll.set_deferred("scroll_vertical", keep)
 
-## Opens the framed panel of a screen and returns the column everything goes into.
+## Opens the brass-rimmed panel of a screen (Kit.panel) and returns the column everything goes into.
 func _frame(max_w: float) -> VBoxContainer:
 	var px := 14 if L.x >= 420 else 10
 	var py := 12 if L.y >= 420 else 8
 	var pw: float = minf(max_w, L.x - 16)
 	_pw = pw
 	cw = pw - 2 * (6 + px)
-	var outer := Px.panel(Data.C_PAPER, Data.C_PAPER, 0, 3, 3)
+	var outer := PanelContainer.new()
+	var sb := StyleBoxEmpty.new()
+	sb.content_margin_left = 6 + px; sb.content_margin_right = 6 + px
+	sb.content_margin_top = 6 + (12 if L.y >= 420 else 6); sb.content_margin_bottom = 6 + py
+	outer.add_theme_stylebox_override("panel", sb)
 	outer.name = "Panel"
 	outer.custom_minimum_size.x = pw
 	outer.mouse_filter = Control.MOUSE_FILTER_STOP
+	outer.draw.connect(_draw_frame.bind(outer))
 	root.add_child(outer)
 	panel = outer
-	var inner := Px.panel(Data.C_PANEL, Data.C_INK, 3, px, py)
-	outer.add_child(inner)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
-	inner.add_child(v)
+	outer.add_child(v)
 	return v
 
-## Title of a sub screen. Tall screens: title, then `extra` under it, and the back button goes at the bottom (_back_button).
+## Position and size of a control inside one of its ancestors.
+func _rel(c: Control, anc: Control) -> Rect2:
+	var pos := Vector2.ZERO
+	var n: Control = c
+	while n != anc and n != null:
+		pos += n.position
+		n = n.get_parent() as Control
+	return Rect2(pos, c.size)
+
+## The panel's plate, the lit band behind the title and the title's rules and gears.
+func _draw_frame(outer: Control) -> void:
+	var p := Rect2(6, 6, outer.size.x - 12, outer.size.y - 12)
+	var head := 0.0
+	if _band != null and is_instance_valid(_band): head = _rel(_band, outer).end.y + 8 - p.position.y
+	Kit.panel(outer, p, head)
+	if _title == null or not is_instance_valid(_title): return
+	var hr := _rel(_title.get_parent(), outer)
+	var x0: float = p.position.x + 14
+	var x1: float = p.end.x - 14
+	if _lb != null and is_instance_valid(_lb):
+		x0 = _rel(_lb, outer).end.x + 10
+		x1 = _rel(_rb, outer).position.x - 10
+	var cx: float = round(hr.position.x + hr.size.x / 2)
+	var tw: float = Px.text_w(_title_text, 24)
+	var reach: float = minf(cx - x0, x1 - cx)                     # both rules the same length
+	Kit.title_rules(outer, cx, hr.position.y + 15, tw, cx - reach, cx + reach)
+
+## Title of a screen, in the panel's lit band. Tall screens: title, then `extra` under it, and the back button goes at the bottom (_back_button).
 ## Short landscape screens: one bar with the back button, the title and `extra`, to leave the height to the content.
-func _heading(v: Control, text: String, extra: Control = null) -> void:
+## top = the main menu: no way back, and the title hops.
+func _heading(v: Control, text: String, extra: Control = null, top: bool = false) -> void:
 	var l := Px.shadowed(Px.label(text, Data.C_GOLD, 24, 0, HORIZONTAL_ALIGNMENT_CENTER), 2)
-	if not wide:
-		v.add_child(l)
-		if extra != null: v.add_child(extra)
+	var holder := Control.new()                               # the title (which may hop) inside a fixed box
+	holder.custom_minimum_size = Vector2(Px.text_w(text, 24), 30)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	holder.add_child(l)
+	_title = l; _title_text = text; _bob = top
+	var m := MarginContainer.new()
+	m.add_theme_constant_override("margin_bottom", 10)
+	m.item_rect_changed.connect(panel.queue_redraw)           # the band and the rules are drawn where the layout puts these
+	holder.item_rect_changed.connect(panel.queue_redraw)
+	v.add_child(m)
+	if not wide or top:
+		var box := VBoxContainer.new()
+		box.add_theme_constant_override("separation", 2)
+		box.add_child(holder)
+		if extra != null: box.add_child(extra)
+		m.add_child(box)
+		_band = box
 		return
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 8)
@@ -170,17 +221,19 @@ func _heading(v: Control, text: String, extra: Control = null) -> void:
 	if extra != null:
 		extra.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		right.add_child(extra)
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h.add_child(left); h.add_child(l); h.add_child(right)
-	var m := MarginContainer.new()
-	m.add_theme_constant_override("margin_bottom", 3)
+	holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	holder.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(left); h.add_child(holder); h.add_child(right)
 	m.add_child(h)
-	v.add_child(m)
+	_band = h
 	var side: float = maxf(left.get_combined_minimum_size().x, right.get_combined_minimum_size().x)      # equal sides keep the title centred
 	left.custom_minimum_size.x = side; right.custom_minimum_size.x = side
+	# the rules stop at what really stands beside the title
+	_lb = b
+	_rb = extra if extra != null else right
 
 func _make_back() -> Button:
-	var b := Px.button("돌아가기", Data.C_GREEN, Data.C_INK, Vector2(84 if wide else 120, bh), 10 if wide else 22)
+	var b := Px.button("돌아가기", "neutral", Vector2(84 if wide else 120, bh), 10 if wide else 22)
 	b.name = "btn_back"
 	b.pressed.connect(back)
 	return b
@@ -192,9 +245,9 @@ func _list(v: Control, sep: int) -> VBoxContainer:
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var bar := _scroll.get_v_scroll_bar()
-	bar.add_theme_stylebox_override("scroll", Px.box(Data.C_INK, Data.C_INK, 0, 3, 0))
+	bar.add_theme_stylebox_override("scroll", Px.box(Kit.DEEP, Kit.DEEP, 0, 3, 0))
 	for st in ["grabber", "grabber_highlight", "grabber_pressed"]:
-		bar.add_theme_stylebox_override(st, Px.box(Data.C_DIM if st == "grabber" else Data.C_PAPER, Data.C_INK, 1, 2, 0))
+		bar.add_theme_stylebox_override(st, Px.box(Kit.BRASS if st == "grabber" else Kit.GOLD, Kit.DEEP, 1, 2, 0))
 	v.add_child(_scroll)
 	var m := MarginContainer.new()
 	m.add_theme_constant_override("margin_left", 2)
@@ -233,11 +286,7 @@ func _finish() -> void:
 	if _pw <= 0: sz.x = panel.get_combined_minimum_size().x
 	panel.size = sz
 	panel.position = ((L - sz) / 2.0).floor()
-	dim.queue_redraw()
-
-func _draw_shadow() -> void:      # web .px: 6px hard shadow under the panel
-	if panel != null and is_instance_valid(panel):
-		dim.draw_rect(Rect2(panel.position + Vector2(6, 6), panel.size), Color(0, 0, 0, 0.45))
+	panel.queue_redraw()
 
 func _row(sep: int = 10) -> HBoxContainer:
 	var h := HBoxContainer.new()
@@ -245,9 +294,9 @@ func _row(sep: int = 10) -> HBoxContainer:
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	return h
 
-## web .qrow: dark bordered row, wrapping text on the left, fixed things on the right.
+## A dark plate with a line of the given colour: wrapping text on the left, fixed things on the right (web .qrow).
 func _qrow(w: float, text: String, col: Color, rights: Array, border: Color, sub: String = "") -> PanelContainer:
-	var p := Px.panel(Data.C_INK, border, 2, 8, 6)
+	var p := Px.plate(border, 8, 6)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 8)
 	p.add_child(h)
@@ -271,12 +320,13 @@ func _min_w(c: Control) -> float:
 	return c.custom_minimum_size.x
 
 func _head(text: String, w: float) -> Label:      # web .qhead
-	return Px.label(text, Px.C_CYAN, 12, w)
+	return Px.head(text, w)
 
 # ------------------------------------------------------------------ main menu
 func _build_menu() -> void:
 	Meta.clamp_start_ch()
 	var v := _frame(640.0 if wide else 440.0)
+	_heading(v, "태엽 헌터", null, true)
 	var col := _list(v, 6)
 	var w := list_w()
 	if wide:
@@ -299,28 +349,20 @@ func _build_menu() -> void:
 	_finish()
 
 func _menu_hero(v: Control, w: float) -> void:
-	var holder := Control.new()                               # the title bobs inside a fixed box
-	holder.custom_minimum_size = Vector2(w, 34)
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_title = Px.shadowed(Px.label("태엽 헌터", Data.C_GOLD, 24, 0, HORIZONTAL_ALIGNMENT_CENTER), 3)
-	_title.size = Vector2(w, 30)
-	_title_y = 4.0
-	_title.position = Vector2(0, _title_y)
-	holder.add_child(_title)
-	v.add_child(holder)
 	var hero := HeroShow.new()
 	hero.name = "hero"
 	hero.s = 4 if L.y >= 480 or wide else 3
 	v.add_child(hero)
 	var r := _row()
-	var dn := Px.button("◀", Data.C_PANEL, Data.C_PAPER, Vector2(bh, bh))
+	var dn := Px.button("◀", "neutral", Vector2(bh, bh))
 	dn.name = "cls_prev"; dn.pressed.connect(_set_class.bind(-1))
-	var up := Px.button("▶", Data.C_PANEL, Data.C_PAPER, Vector2(bh, bh))
+	var up := Px.button("▶", "neutral", Vector2(bh, bh))
 	up.name = "cls_next"; up.pressed.connect(_set_class.bind(1))
 	var nm := Px.label(Meta.cls().n, Data.C_GOLD, 12, 0, HORIZONTAL_ALIGNMENT_CENTER)
 	nm.name = "cls_name"
-	nm.custom_minimum_size.x = 84
-	r.add_child(dn); r.add_child(nm); r.add_child(up)
+	var np := Px.nameplate(nm, 96, 24)
+	np.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	r.add_child(dn); r.add_child(np); r.add_child(up)
 	v.add_child(r)
 	var sub := Px.label(Meta.cls().sub, Data.C_DIM, 12, w, HORIZONTAL_ALIGNMENT_CENTER)
 	sub.name = "cls_sub"
@@ -330,6 +372,7 @@ func _menu_hero(v: Control, w: float) -> void:
 func _menu_info(v: Control, w: float) -> void:
 	var C := HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(Px.label(HELP, Data.C_DIM, 12, w, C))
+	v.add_child(Px.rule(w, minf(w - 24, 240.0)))
 	var rank := Px.label(Meta.rank_name() + " · 금화 " + str(int(Meta.d.gold)), Data.C_GOLD, 12, w, C)
 	rank.name = "rank"
 	v.add_child(rank)
@@ -348,15 +391,18 @@ func _menu_info(v: Control, w: float) -> void:
 	var c: int = Meta.start_ch
 	if int(Meta.d.clear) + 1 > 1:
 		var r := _row()
-		var dn := Px.button("◀", Data.C_PANEL, Data.C_PAPER, Vector2(bh, bh))
+		var dn := Px.button("◀", "neutral", Vector2(bh, bh))
 		dn.name = "st_prev"; dn.pressed.connect(_set_start.bind(-1))
-		var up := Px.button("▶", Data.C_PANEL, Data.C_PAPER, Vector2(bh, bh))
+		var up := Px.button("▶", "neutral", Vector2(bh, bh))
 		up.name = "st_next"; up.pressed.connect(_set_start.bind(1))
 		var tx := "제%d장부터" % c + ((" · 출발 보너스 %d개" % Meta.start_gifts(c - 1)) if c > 1 else "")
-		var lb := Px.label(tx, Data.C_GOLD, 12, minf(190.0, w - 2 * bh - 26), C)
+		var lw: float = minf(190.0, w - 2 * bh - 26)
+		var lb := Px.label(tx, Data.C_GOLD, 12, lw - 20, C)
 		lb.name = "st_label"
-		lb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		r.add_child(dn); r.add_child(lb); r.add_child(up)
+		lb.custom_minimum_size.x = 0
+		var np := Px.nameplate(lb, lw, maxf(24.0, lb.get_minimum_size().y + 9))
+		np.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		r.add_child(dn); r.add_child(np); r.add_child(up)
 		var m := MarginContainer.new()
 		m.add_theme_constant_override("margin_top", 2); m.add_theme_constant_override("margin_bottom", 4)
 		m.add_child(r)
@@ -374,9 +420,8 @@ func gift_note() -> String:
 	return "건너뛴 장만큼 출발 보너스(레벨 업)를 받고 시작합니다" if n > 0 else ""
 
 func _menu_buttons(v: Control, w: float) -> void:
-	var defs := [["btn_train", "육성", Data.C_GOLD, "train"], ["btn_gear", "장비", Px.C_PINK, "gear"],
-		["btn_quest", "임무", Px.C_CYAN, "quest"], ["btn_lore", "도감", Data.C_PAPER, "lore"]]
-	var start := Px.button("사냥 시작", Data.C_GREEN, Data.C_INK, Vector2(110, bh + 4), 16)
+	var defs := [["btn_train", "육성", "train"], ["btn_gear", "장비", "gear"], ["btn_quest", "임무", "quest"], ["btn_lore", "도감", "lore"]]
+	var start := Px.button("사냥 시작", "primary", Vector2(110, bh + 4), 16)
 	start.name = "btn_start"
 	start.pressed.connect(_start)
 	var box := VBoxContainer.new()
@@ -389,9 +434,9 @@ func _menu_buttons(v: Control, w: float) -> void:
 		box.add_child(start)
 	var bw: float = 76.0 if wide else floor((w - 3 - 9 * 3) / 4.0)
 	for d in defs:
-		var b := Px.button(d[1], d[2], Data.C_INK, Vector2(bw, bh + 4 if wide else bh), 4)
+		var b := Px.button(d[1], "secondary", Vector2(bw, bh + 4 if wide else bh), 4)
 		b.name = d[0]
-		b.pressed.connect(go.bind(d[3]))
+		b.pressed.connect(go.bind(d[2]))
 		r.add_child(b)
 	box.add_child(r)
 	var m := MarginContainer.new()
@@ -444,11 +489,11 @@ func _train_row(t: Dictionary, w: float) -> Control:
 	var k: String = t.k
 	var l: int = Meta.tl(k)
 	var c: int = Meta.t_cost(l)
-	var p := Px.panel(Data.C_INK, Px.C_GREY, 2, 8, 4 if wide else 7)
+	var p := Px.plate(Px.C_GREY, 8, 4 if wide else 7)
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 8)
 	p.add_child(h)
-	var ic := Px.panel(Data.C_PANEL, Px.C_GREY, 2, 2, 2)
+	var ic := Px.slot(1)
 	ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	ic.add_child(Px.sprite(Art.tex("icons/" + t.ic), 2))
 	h.add_child(ic)
@@ -460,17 +505,15 @@ func _train_row(t: Dictionary, w: float) -> Control:
 	mid.add_child(Px.label(Meta.train_name(k, l), Data.C_GOLD, 12, tw))
 	var eff: String = (Meta.train_desc(k, l) if l > 0 else "훈련 전") + ((" → " + Meta.train_desc(k, l + 1)) if l < Meta.T_MAX else "")
 	mid.add_child(Px.label(eff, Data.C_DIM, 12, tw))
-	var pips := HBoxContainer.new()
-	pips.add_theme_constant_override("separation", 2)
-	for i in 10:
-		var u := ColorRect.new()
-		u.custom_minimum_size = Vector2(7, 5)
-		u.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		u.color = Data.C_GREEN if i < Meta.t_step(l) else Px.C_GREY
-		pips.add_child(u)
+	var pips := Control.new()                                 # ten steps to the next stage
+	pips.custom_minimum_size = Vector2(10 * 8 - 1, 6)
+	pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var step: int = Meta.t_step(l)
+	pips.draw.connect(func() -> void:
+		for i in 10: pips.draw_texture(Art.tex("ui/ui_pip_on" if i < step else "ui/ui_pip_off"), Vector2(i * 8, 0)))
 	mid.add_child(pips)
 	h.add_child(mid)
-	var b := Px.button("최대" if l >= Meta.T_MAX else "금화 " + str(c), Data.C_GOLD, Data.C_INK, Vector2(bw, bh), 4)
+	var b := Px.button("최대" if l >= Meta.T_MAX else "금화 " + str(c), "secondary", Vector2(bw, bh), 4)
 	b.name = "buy_" + k
 	b.disabled = l >= Meta.T_MAX or int(Meta.d.gold) < c
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -532,14 +575,14 @@ func _gear_layout(t: float) -> float:
 		h.add_child(a); h.add_child(b)
 		info_w = cw - 24 - grid_w - maxf(t, Px.text_w("장착 중"))
 		info.custom_minimum_size.x = info_w
-		info.add_child(_head(hint, info_w))
+		info.add_child(Px.label(hint, Px.C_QUIET, 12, info_w))
 		info.add_child(Px.label("과열된 기계와 보스가 떨어뜨립니다", Data.C_DIM, 12, info_w))
 		h.add_child(info)
 		v.add_child(h)
 	else:
 		var c := VBoxContainer.new()
 		c.add_theme_constant_override("separation", 6)
-		c.add_child(_head(hint, cw))
+		c.add_child(Px.label(hint, Px.C_QUIET, 12, cw))
 		v.add_child(c)
 		info = c
 	if gear_msg != "":
@@ -561,7 +604,7 @@ func _gear_layout(t: float) -> float:
 	var rights: Array = []
 	if low.size() > 0:
 		var lb := Px.button("한 번 더 누르면 판매" if gear_ask else "모두 판매 +%d" % Meta.low_gear_sum(),
-			Data.C_RED if gear_ask else Data.C_PANEL, Data.C_PAPER, Vector2(0, bh), 6)
+			"danger" if gear_ask else "neutral", Vector2(0, bh), 6)
 		lb.name = "btn_low"
 		lb.pressed.connect(gear_act.bind("low"))
 		rights.append(lb)
@@ -571,12 +614,12 @@ func _gear_layout(t: float) -> float:
 		var worn: bool = Meta.is_worn(it)
 		var gc := Color(Data.GRADES[it.g][1])
 		var rs: Array = []
-		var b1 := Px.button("해제" if worn else "장착", Data.C_PANEL, Data.C_PAPER, Vector2(48, bh), 6)
+		var b1 := Px.button("해제" if worn else "장착", "neutral" if worn else "secondary", Vector2(48, bh), 6)
 		b1.name = "btn_off" if worn else "btn_on"
 		b1.pressed.connect(gear_act.bind("off" if worn else "on"))
 		rs.append(b1)
 		if not worn:
-			var b2 := Px.button("판매 +%d" % Data.item_sell(it), Data.C_PANEL, Data.C_PAPER, Vector2(48, bh), 6)
+			var b2 := Px.button("판매 +%d" % Data.item_sell(it), "neutral", Vector2(48, bh), 6)
 			b2.name = "btn_sell"
 			b2.pressed.connect(gear_act.bind("sell"))
 			rs.append(b2)
@@ -724,11 +767,11 @@ func _build_quest() -> void:
 		var def: Dictionary = Meta.QDEF[q.id]
 		var p: int = int(q.p); var goal: int = int(def.g)
 		var bar := ColorRect.new()
-		bar.color = Px.C_GREY
+		bar.color = Kit.BRASS                                   # a thin brass tube
 		bar.custom_minimum_size = Vector2(70, 8)
 		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var back := ColorRect.new()
-		back.color = Px.C_LINE
+		back.color = Kit.DEEP
 		back.position = Vector2(1, 1); back.size = Vector2(68, 6)
 		bar.add_child(back)
 		var fill := ColorRect.new()
@@ -736,6 +779,10 @@ func _build_quest() -> void:
 		fill.color = Data.C_GREEN
 		fill.position = Vector2(1, 1); fill.size = Vector2(round(68.0 * minf(1.0, float(p) / goal)), 6)
 		bar.add_child(fill)
+		var lit := ColorRect.new()
+		lit.color = Kit.GREEN_HI
+		lit.position = Vector2(1, 1); lit.size = Vector2(fill.size.x, 1)
+		bar.add_child(lit)
 		var em := Px.label("%d/%d · +%d" % [mini(p, goal), goal, int(def.r)], Data.C_GOLD)
 		var row := _qrow(w, def.n, Data.C_PAPER, [bar, em], Px.C_GREY)
 		row.name = "quest_%d" % qi
@@ -760,13 +807,13 @@ func _build_lore() -> void:
 	var B := 56.0
 	for e in LoreData.LORE:
 		var lock: bool = e[3] != "" and not Meta.is_open(e[3])
-		var p := Px.panel(Data.C_INK, Px.C_GREY, 2, 8, 7)
+		var p := Px.plate(Px.C_GREY, 8, 7)
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 10)
 		p.add_child(h)
 		var tex: Texture2D = Art.tex(e[0])
 		var k: int = maxi(1, int(floor((B - 6) / maxf(tex.get_width(), tex.get_height()))))
-		var ic := Px.panel(Data.C_PANEL, Px.C_GREY, 2, 0, 0)
+		var ic := Px.slot(-1)
 		ic.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		var cc := CenterContainer.new()
 		cc.custom_minimum_size = Vector2(B - 4, B - 4)

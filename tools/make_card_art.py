@@ -267,63 +267,65 @@ def make_gear(name, ramp, r_out, r_root, r_hole, teeth, frames=8, size=None, hub
 
 
 # ------------------------------------------------------------------------------------------------
-# tags (3-slice, 18 high, caps 10 wide) and the key cap
+# tags (3-slice, 24 high: a 22px plate and its shadow, caps 13 wide) and the key cap
 # ------------------------------------------------------------------------------------------------
+TAGS = {
+    # rim: the metal seat, fill: the dark enamel the bright label stands on, gem: the stone at either end
+    # point: how far the ends run out into a tip (the three kinds differ in outline, not only in colour)
+    "rare": dict(rim=BRASS, fill="#1b0c27", fill2="#2a1438", gem=("#ffb3c1", "#e0577a", "#b13e53", "#5d275d"), point=5),
+    "passive": dict(rim=CYAN, fill="#081826", fill2="#0e2437", gem=CYAN, point=0),
+    "strat": dict(rim=COPPER, fill="#1d1107", fill2="#2b1a0e", gem=BRASS, point=2),
+}
+
+
 def make_tag(name, kind):
-    w, h, cap = 26, 18, 11
-    im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    """A dark enamel plate in a 2px metal seat. The label is drawn on it in code, bright on dark."""
+    k = TAGS[kind]
+    w, h = 30, 22
+    im = Image.new("RGBA", (w, h + 2), (0, 0, 0, 0))
     px = im.load()
+    hi, mid, lo, dk = k["rim"]
+    pt = k["point"]
 
-    def put(x, y, col):
-        if 0 <= x < w and 0 <= y < h:
-            px[x, y] = rgb(col) if isinstance(col, str) else col
+    def depth(x, y):
+        if pt > 0:                                           # ends cut to a point
+            ind = abs(y - (h - 1) / 2.0)
+            cut = int(ind * pt / ((h - 1) / 2.0))
+            dx = min(x, w - 1 - x) - cut
+            return min(dx, y, h - 1 - y)
+        return rim_depth(x, y, w, h, 2)
 
-    if kind == "rare":                                       # gold ribbon, tails folded behind
-        hi, mid, lo, dk = BRASS
-        for side in (0, 1):
-            for xx in range(8):                              # tail: rows 4..16, a V cut into its end
-                x = xx if side == 0 else w - 1 - xx
-                for y in range(4, 17):
-                    notch = 3 - abs(y - 10) if xx < 4 else -1
-                    if xx <= notch - 1:
-                        continue
-                    edge = y in (4, 16) or xx == notch or (xx == 0 and notch < 0) or (xx < 4 and xx - 1 < notch - 0 and xx >= notch and abs(y - 10) <= 3 and xx == max(0, notch))
-                    put(x, y, INK if edge else (dk if y > 13 else lo))
-        for x in range(5, w - 5):                            # body: rows 0..14
-            for y in range(0, 15):
-                edge = y in (0, 14) or x in (5, w - 6)
-                col = INK if edge else (hi if y == 1 else (lo if y == 13 else mid))
-                put(x, y, col)
-        for side in (0, 1):                                  # the fold's little shadow triangle
-            x = 5 if side == 0 else w - 6
-            put(x, 15, INK); put(x, 16, INK)
-    elif kind == "passive":                                  # enamel plate in a brass seat
+    for y in range(h):
         for x in range(w):
-            for y in range(16):
-                d = rim_depth(x, y, w, 16, 2)
-                if d < 0:
-                    continue
-                if d == 0: col = INK
-                elif d == 1: col = BRASS[1] if (y < 8) else BRASS[2]
-                elif y == 2: col = CYAN[0]
-                elif y == 13: col = CYAN[2]
-                else: col = CYAN[1]
-                put(x, y, col)
-    elif kind == "strat":                                    # red banner with arrow ends
-        for y in range(16):
-            ind = abs(y - 7.5)
-            x0 = int(ind * .75)                              # pointed: widest in the middle
-            for x in range(x0, w - x0):
-                edge = y in (0, 15) or x in (x0, w - 1 - x0)
-                col = INK if edge else ("#ef7d57" if y == 1 else ("#7a2a44" if y >= 13 else "#b13e53"))
-                put(x, y, col)
-    # hard shadow under everything
-    sh = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+            d = depth(x, y)
+            if d < 0:
+                continue
+            top = y < h / 2
+            if d == 0 or d == 3:
+                col = INK
+            elif d == 1:
+                col = hi if top else lo
+            elif d == 2:
+                col = mid if top else dk
+            else:
+                col = k["fill2"] if y == 4 else k["fill"]   # a lit row under the upper rim
+            px[x, y] = rgb(col)
+    for side in (0, 1):                                      # the stones
+        x0 = (6 + pt // 2) if side == 0 else w - 9 - pt // 2
+        g = [rgb(c) for c in k["gem"]]
+        for yy in range(3):
+            for xx in range(3):
+                px[x0 + xx, 10 + yy] = g[1]
+        px[x0, 10] = g[0]; px[x0 + 1, 10] = g[0]; px[x0, 11] = g[0]
+        px[x0 + 2, 12] = g[3]; px[x0 + 2, 11] = g[2]; px[x0 + 1, 12] = g[2]
+    sh = Image.new("RGBA", (w, h + 2), (0, 0, 0, 0))        # hard shadow under everything
     spx = sh.load()
-    for y in range(h - 1):
+    for y in range(h + 1):
         for x in range(w):
-            if px[x, y][3] > 0 and px[x, y + 1][3] == 0:
-                spx[x, y + 1] = (0, 0, 0, 120)
+            if px[x, y][3] > 0:
+                for k2 in (1, 2):
+                    if y + k2 < h + 2 and px[x, y + k2][3] == 0:
+                        spx[x, y + k2] = (0, 0, 0, 130)
     sh.alpha_composite(im)
     save(sh, name)
 

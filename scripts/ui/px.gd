@@ -1,14 +1,12 @@
 extends RefCounted
-## Small pixel-art UI kit shared by the menu screens: colours from the web CSS, flat boxes, labels and chunky buttons.
+## Controls of the menu screens, dressed with the shared clockwork kit (scripts/ui/kit.gd): labels, plate buttons, plates, slots.
 
 const PxButton := preload("res://scripts/ui/px_button.gd")
 
-const C_GREY := Color("#566c86")
-const C_CYAN := Color("#73eff7")
-const C_PINK := Color("#d77bba")
-const C_DARK := Color("#0f101c")
-const C_LINE := Color("#333c57")
-const C_QUIET := Color("#d5dcea")
+const C_GREY := Kit.STEEL
+const C_CYAN := Kit.CYAN
+const C_LINE := Kit.LINE
+const C_QUIET := Kit.PALE
 const C_OVER := Color(15 / 255.0, 16 / 255.0, 28 / 255.0, 0.72)
 
 static var _font: FontFile
@@ -35,11 +33,6 @@ static func box(bg: Color, border: Color, bw: int, px: int = 0, py: int = 0) -> 
 	s.content_margin_top = bw + py
 	s.content_margin_bottom = bw + py
 	return s
-
-static func panel(bg: Color, border: Color, bw: int, px: int = 0, py: int = 0) -> PanelContainer:
-	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", box(bg, border, bw, px, py))
-	return p
 
 ## wrap_w > 0: the label wraps at that width (and reports its real height straight away).
 static func label(text: String, col: Color, size: int = 12, wrap_w: float = 0.0, align: int = HORIZONTAL_ALIGNMENT_LEFT) -> Label:
@@ -84,8 +77,9 @@ static func shadowed(l: Label, off: int) -> Label:
 static func text_w(text: String, size: int = 12) -> float:
 	return ceil(font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
 
-## Chunky button: 2px paper border, hard 3px drop shadow, text shifts when pressed.
-static func button(text: String, bg: Color, fg: Color, min_size: Vector2, pad_x: int = 10) -> Button:
+## Metal plate button of the kit. variant: primary | secondary | neutral | danger (see Kit).
+## Up, lit under the pointer, 2px down while pressed, flat and dull when disabled.
+static func button(text: String, variant: String, min_size: Vector2, pad_x: int = 10) -> Button:
 	var b: Button = PxButton.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
@@ -94,22 +88,63 @@ static func button(text: String, bg: Color, fg: Color, min_size: Vector2, pad_x:
 	b.set_meta("pad_w", 2 * (2 + pad_x))
 	b.add_theme_font_override("font", font())
 	b.add_theme_font_size_override("font_size", 12)
-	var n := box(bg, Data.C_PAPER, 2, pad_x, 4)
-	var h := box(bg.lightened(0.12), Data.C_PAPER, 2, pad_x, 4)
-	var p := box(bg.darkened(0.15), Data.C_PAPER, 2, pad_x, 4)
-	p.content_margin_left += 2; p.content_margin_right -= 2
-	p.content_margin_top += 2; p.content_margin_bottom -= 2
-	var d := box(C_GREY, Data.C_DIM, 2, pad_x, 4)
-	b.add_theme_stylebox_override("normal", n)
-	b.add_theme_stylebox_override("hover", h)
+	var cx: float = 2 + pad_x
+	var up := [4.0, 4.0 + Kit.LIP]                  # content margins top / bottom: the text sits on the face, not on the lip
+	var down := [4.0 + Kit.PRESS, 4.0]
+	b.add_theme_stylebox_override("normal", Kit.box("ui_btn_%s_n" % variant, Kit.BTN_M, cx, up[0], up[1]))
+	b.add_theme_stylebox_override("hover", Kit.box("ui_btn_%s_h" % variant, Kit.BTN_M, cx, up[0], up[1]))
+	var p := Kit.box("ui_btn_%s_p" % variant, Kit.BTN_M, cx, down[0], down[1])
 	b.add_theme_stylebox_override("pressed", p)
 	b.add_theme_stylebox_override("hover_pressed", p)
-	b.add_theme_stylebox_override("disabled", d)
+	b.add_theme_stylebox_override("disabled", Kit.box("ui_btn_off", Kit.BTN_M, cx, down[0], down[1]))
 	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	var fg: Color = Kit.button_fg(variant)
 	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
 		b.add_theme_color_override(c, fg)
-	b.add_theme_color_override("font_disabled_color", Data.C_DIM)
+	b.add_theme_color_override("font_disabled_color", Kit.button_fg(variant, "off"))
 	return b
+
+## A dark plate with a 1px line of the given colour (rows of a list). Content margins as a 2px border plus the padding.
+static func plate(line: Color, px: int = 0, py: int = 0) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", Kit.box("ui_plate", [5, 5, 5, 5], 2 + px, 2 + py, 2 + py))
+	p.draw.connect(func() -> void: Kit.nine(p, "ui_plate_line", Rect2(Vector2.ZERO, p.size), 5, 5, line))
+	return p
+
+## A recessed square for an icon.
+static func slot(pad: int = 0) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", Kit.box("ui_slot", [5, 5, 5, 5], 3 + pad, 3 + pad, 3 + pad))
+	return p
+
+## The cards' name plate with a centred label on it (selectors).
+static func nameplate(l: Label, w: float, h: float) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(w, h)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(func() -> void: Kit.nameplate(c, Rect2(Vector2.ZERO, c.size)))
+	l.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	c.add_child(l)
+	return c
+
+## Section heading: the text, then a rule running to the right edge.
+static func head(text: String, w: float) -> Label:
+	var l := label(text, Kit.CYAN, 12, w)
+	l.draw.connect(func() -> void:
+		if l.get_line_count() > 1: return
+		var x: float = text_w(text) + 8
+		if l.size.x - x < 12: return
+		Kit.rule(l, x, floor(l.size.y / 2), l.size.x - x - 1))
+	return l
+
+## A thin brass rule with studs at its ends, centred in a w wide box.
+static func rule(w: float, len: float) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(w, 5)
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(func() -> void: Kit.rule(c, floor((c.size.x - len) / 2), 2, len))
+	return c
 
 ## Sprite drawn at an integer scale inside a fixed box.
 static func sprite(tex: Texture2D, scale: int, box_size: Vector2 = Vector2.ZERO) -> TextureRect:

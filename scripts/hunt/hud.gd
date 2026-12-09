@@ -4,29 +4,24 @@ extends CanvasLayer
 
 const Btn := preload("res://scripts/hunt/btn.gd")
 
-const INK := Color("1a1c2c")
-const PAPER := Color("f4f4f4")
-const GOLD := Color("ffcd75")
-const RED := Color("b13e53")
-const GREEN := Color("38b764")
-const BLUE := Color("41a6f6")
-const CYAN := Color("73eff7")
-const NAVY := Color("29366f")
-const GREY := Color("566c86")
-const PURPLE := Color("5d275d")
-const ORANGE := Color("ef7d57")
-const DIM := Color("b9c4d8")
-const QUIET := Color("d5dcea")
-const DARK := Color(15 / 255.0, 16 / 255.0, 28 / 255.0, .72)
+const INK := Kit.INK
+const PAPER := Kit.PAPER
+const GOLD := Kit.GOLD
+const RED := Kit.RED
+const ORANGE := Kit.ORANGE
+const DIM := Kit.DIM
+const QUIET := Kit.PALE
 ## The four kinds of level-up card. Art: assets/ui/ui_*_<art>.png (tools/make_card_art.py).
 ## plate = lower half, upper = behind the medallion, band = the name plate, line = its edges, num = figures in the effect text, glow = outline and light.
 const CARD_LOOK := {
-	"": { "art": "common", "plate": Color("171b33"), "upper": Color("222a52"), "band": Color("0f1226"), "line": Color("566c86"), "name": Color("f4f4f4"), "desc": Color("b9c4d8"), "num": Color("ffcd75"), "glow": Color("ffcd75"), "tagfg": Color("1a1c2c"), "special": false },
-	"rare": { "art": "rare", "plate": Color("2a1438"), "upper": Color("4a2262"), "band": Color("1b0c27"), "line": Color("c8862e"), "name": Color("fff1b8"), "desc": Color("ffcd75"), "num": Color("ffffff"), "glow": Color("ffcd75"), "tagfg": Color("3b1d0a"), "special": true },
-	"passive": { "art": "passive", "plate": Color("0e2437"), "upper": Color("17425c"), "band": Color("091a29"), "line": Color("3b9ab0"), "name": Color("ffffff"), "desc": Color("a6f3f7"), "num": Color("ffffff"), "glow": Color("73eff7"), "tagfg": Color("0b2a3a"), "special": true },
-	"strat": { "art": "strat", "plate": Color("2b1a0e"), "upper": Color("5c3c17"), "band": Color("1d1107"), "line": Color("b0483c"), "name": Color("ffffff"), "desc": Color("ffd9b0"), "num": Color("ffcd75"), "glow": Color("ef7d57"), "tagfg": Color("f4f4f4"), "special": true },
+	"": { "art": "common", "plate": Color("171b33"), "upper": Color("222a52"), "band": Color("0f1226"), "line": Color("566c86"), "name": Color("f4f4f4"), "desc": Color("b9c4d8"), "num": Color("ffcd75"), "glow": Color("ffcd75"), "tagfg": Color("f4f4f4"), "special": false },
+	"rare": { "art": "rare", "plate": Color("2a1438"), "upper": Color("4a2262"), "band": Color("1b0c27"), "line": Color("c8862e"), "name": Color("fff1b8"), "desc": Color("ffcd75"), "num": Color("ffffff"), "glow": Color("ffcd75"), "tagfg": Color("ffcd75"), "special": true },
+	"passive": { "art": "passive", "plate": Color("0e2437"), "upper": Color("17425c"), "band": Color("091a29"), "line": Color("3b9ab0"), "name": Color("ffffff"), "desc": Color("a6f3f7"), "num": Color("ffffff"), "glow": Color("73eff7"), "tagfg": Color("73eff7"), "special": true },
+	"strat": { "art": "strat", "plate": Color("2b1a0e"), "upper": Color("5c3c17"), "band": Color("1d1107"), "line": Color("b0483c"), "name": Color("ffffff"), "desc": Color("ffd9b0"), "num": Color("ffcd75"), "glow": Color("ef7d57"), "tagfg": Color("ffd9b0"), "special": true },
 }
 const MEDAL := { "l": { "box": 90.0, "tex": 104.0, "gear": 94.0, "isc": 3 }, "s": { "box": 62.0, "tex": 74.0, "gear": 66.0, "isc": 2 } }
+const TAG_UP := 12             ## the kind's tag (22 high) stands this far above a card's top edge
+const BIG_H := 44              ## the overlays' buttons
 const ENTER_MS := 200          ## a card's entrance
 const ENTER_GAP := 70          ## between one card's entrance and the next
 const GHOST_MS := 320          ## the chosen card lingers this long over the hunt
@@ -65,6 +60,7 @@ func _ready() -> void:
 	base = Control.new()
 	base.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	base.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	base.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	add_child(base)
 	font = base.get_theme_default_font()
 	base.draw.connect(_paint_hud)
@@ -75,10 +71,10 @@ func _ready() -> void:
 	b_auto = _btn("자동 ON", func() -> void: g.toggleAuto())
 	b_roll = _btn("", func() -> void:
 		if g.state == "play": g.h.wantRoll = true)
-	b_roll.bg = PURPLE; b_roll.border = GOLD; b_roll.icon = Art.tex("icons/roll"); b_roll.sub = "구르기"
+	b_roll.variant = "slot"; b_roll.icon = Art.tex("icons/roll"); b_roll.sub = "구르기"
 	for i in 3:
 		var b := _btn("", _want.bind(i))
-		b.bg = PAPER; b.fg = INK; b.border = GOLD; b.sub = "QER"[i]
+		b.variant = "slot"; b.key = "QER"[i]
 		b_st.append(b)
 	fx = Control.new()
 	fx.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -146,15 +142,11 @@ func combo_pop() -> void: _combo_pop = Time.get_ticks_msec()
 
 # ---- text helpers ----
 func tw(s: String, fs: int = 12) -> float:
-	return font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	return Kit.tw(font, s, fs)
 
 ## align: 0 = starts at x, 1 = centred on x, 2 = ends at x
 func tx(ci: CanvasItem, s: String, x: float, y: float, col: Color, fs: int = 12, align: int = 0, shadow: int = 1) -> void:
-	var w := tw(s, fs)
-	var px: float = round(x - (w / 2 if align == 1 else (w if align == 2 else 0.0)))
-	var py: float = round(y) + font.get_ascent(fs)
-	if shadow > 0: ci.draw_string(font, Vector2(px + shadow, py + shadow), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0, 0, 0, col.a))
-	ci.draw_string(font, Vector2(px, py), s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+	Kit.tx(ci, font, s, x, y, col, fs, align, shadow)
 
 ## Korean text wraps between words only (web: word-break: keep-all)
 func kwrap(s: String, w: float, fs: int = 12) -> PackedStringArray:
@@ -189,10 +181,15 @@ func refresh() -> void:
 	_voice_a = move_toward(_voice_a, 1.0 if g.voiceT > 0 else 0.0, dt / .8)
 	_banner_a = move_toward(_banner_a, 1.0 if g.bannerT > 0 else 0.0, dt / .15)
 	var h = g.h
-	b_auto.text = "자동 ON" if g.auto else "자동 OFF"
-	b_auto.bg = GREEN if g.auto else NAVY
-	b_auto.fg = INK if g.auto else PAPER
-	b_mute.dim = g.sfx.muted
+	var at: String = "자동 ON" if g.auto else "자동 OFF"
+	var av: String = "primary" if g.auto else "neutral"
+	if b_auto.text != at or b_auto.variant != av:
+		b_auto.text = at
+		b_auto.variant = "primary" if g.auto else "neutral"
+		b_auto.queue_redraw()
+	if b_mute.dim != g.sfx.muted:
+		b_mute.dim = g.sfx.muted
+		b_mute.queue_redraw()
 	if b_roll.visible != h.hasRoll:
 		b_roll.visible = h.hasRoll
 		_layout_strats()
@@ -204,7 +201,8 @@ func refresh() -> void:
 			var st: Dictionary = h.st[i]
 			b_st[i].cd = maxf(0.0, float(st.cd) / float(st.max))
 			b_st[i].pulse = b_st[i].cd == 0.0
-	for b in [b_mute, b_pause, b_auto, b_roll, b_st[0], b_st[1], b_st[2]]: b.queue_redraw()
+	for b in [b_roll, b_st[0], b_st[1], b_st[2]]:                # these animate (cooldown, ready)
+		if b.visible: b.queue_redraw()
 	base.queue_redraw()
 	if not _ghost.is_empty():
 		if now - int(_ghost.t0) >= GHOST_MS: _ghost = {}
@@ -221,25 +219,18 @@ func _paint_hud() -> void:
 	var h = g.h
 	var now := Time.get_ticks_msec()
 	# experience
-	c.draw_rect(Rect2(0, 0, uw, 10), INK)
+	c.draw_rect(Rect2(0, 0, uw, 10), Kit.DEEP)
 	var xw: float = round(uw * clampf(h.xp / float(h.need), 0.0, 1.0))
-	c.draw_rect(Rect2(0, 0, xw, 10), BLUE)
-	var sx := 6.0
-	while sx < xw:
-		c.draw_rect(Rect2(sx, 0, minf(2, xw - sx), 10), CYAN)
-		sx += 8
-	c.draw_rect(Rect2(0, 10, uw, 2), Color.BLACK)
+	if xw > 0: c.draw_texture_rect_region(Art.tex("ui/ui_xp"), Rect2(0, 0, xw, 10), Rect2(0, 0, xw, 10))
+	c.draw_rect(Rect2(0, 10, uw, 1), Kit.BRASS)
+	c.draw_rect(Rect2(0, 11, uw, 1), Kit.DEEP)
 	# health
 	var ox := 0.0; var oy := 0.0
 	var ht: int = now - _hp_hit
 	if ht < 250:
 		var k: int = ht * 4 / 250
 		ox = [0.0, -3.0, 3.0, -2.0][k]; oy = [0.0, 1.0, -1.0, 0.0][k]
-	c.draw_rect(Rect2(10 + ox, 18 + oy, 132, 16), PAPER)
-	c.draw_rect(Rect2(12 + ox, 20 + oy, 128, 12), INK)
-	var hw: float = round(128 * clampf(h.hp / float(h.mhp), 0.0, 1.0))
-	c.draw_rect(Rect2(12 + ox, 20 + oy, hw, 12), RED)
-	c.draw_rect(Rect2(12 + ox, 20 + oy, hw, 3), ORANGE)
+	Kit.gauge(c, Rect2(9 + ox, 17 + oy, 134, 18), h.hp / float(h.mhp), RED, ORANGE)
 	tx(c, "HP %d/%d" % [maxi(0, h.hp), h.mhp], 76 + ox, 19 + oy, PAPER, 12, 1)
 	tx(c, "LV %d" % h.lvl, 10, 40, PAPER)
 	tx(c, "금화 %d" % g.gold, 10, 58, GOLD)
@@ -253,9 +244,7 @@ func _paint_hud() -> void:
 	if boss != null:
 		var bw: float = minf(.62 * uw, 260.0)
 		tx(c, boss.name, uw / 2, 44, GOLD, 12, 1)
-		c.draw_rect(Rect2(round(uw / 2 - bw / 2), 60, bw, 12), PAPER)
-		c.draw_rect(Rect2(round(uw / 2 - bw / 2) + 2, 62, bw - 4, 8), INK)
-		c.draw_rect(Rect2(round(uw / 2 - bw / 2) + 2, 62, round((bw - 4) * clampf(boss.hp / boss.mhp, 0.0, 1.0)), 8), PURPLE)
+		Kit.gauge(c, Rect2(round(uw / 2 - bw / 2), 59, bw, 14), boss.hp / boss.mhp, Color("9b3f9b"), Color("d77bba"))
 	elif g.fast:
 		tx(c, "▶▶ 빨리 감기 ×3", uw / 2, 44, GOLD, 12, 1)
 	tx(c, "처치 %d" % g.kills, b_mute.position.x - 12, 28, PAPER, 12, 2)
@@ -301,19 +290,19 @@ func open_overlay(mode: String) -> void:
 			b.painter = _paint_card.bind(i)
 			ov_btns.append(b)
 	elif mode == "pause":
-		ov_btns.append(_big("계속하기", GREEN, INK, func() -> void: g.togglePause()))
-		ov_btns.append(_big("처음으로", RED, PAPER, func() -> void: g.quit_to_menu()))
+		ov_btns.append(_big("계속하기", "primary", func() -> void: g.togglePause()))
+		ov_btns.append(_big("처음으로", "danger", func() -> void: g.quit_to_menu()))
 	elif mode == "over":
-		ov_btns.append(_big("다시 도전", GREEN, INK, func() -> void: g.start_hunt()))
-		ov_btns.append(_big("육성", GOLD, INK, func() -> void: g.to_training()))
-		ov_btns.append(_big("메뉴", NAVY, PAPER, func() -> void: g.quit_to_menu()))
+		ov_btns.append(_big("다시 도전", "primary", func() -> void: g.start_hunt()))
+		ov_btns.append(_big("육성", "secondary", func() -> void: g.to_training()))
+		ov_btns.append(_big("메뉴", "neutral", func() -> void: g.quit_to_menu()))
 	_layout_ov()
 	ov.queue_redraw()
 
-func _big(text: String, bg: Color, fg: Color, cb: Callable) -> Control:
+func _big(text: String, variant: String, cb: Callable) -> Control:
 	var b := _btn(text, cb, ov)
-	b.bg = bg; b.fg = fg
-	b.size = Vector2(round(tw(text) + 44), 40)
+	b.variant = variant
+	b.size = Vector2(round(tw(text) + 44), BIG_H)
 	return b
 
 func _row(btns: Array, y: float) -> void:                        # a centred row of buttons
@@ -379,14 +368,14 @@ func _layout_ov() -> void:
 			_place(ov_btns[i], x, _cards_y + row * (m.ch + m.rgap), m.cw, m.ch)
 	elif ov_mode == "pause":
 		var pw: float = minf(440.0, uw - 32)
-		var ph := 22 + 30 + 14 + 40 + 24.0
+		var ph: float = 22 + 30 + 14 + BIG_H + 22
 		panel = Rect2(round(uw / 2 - pw / 2), round(uh / 2 - ph / 2), pw, ph)
 		_row(ov_btns, panel.position.y + 22 + 30 + 14)
 	elif ov_mode == "over":
 		var pw: float = minf(440.0, uw - 32)
 		var lines: Array = g.over_info.get("lines", []).duplicate()
 		var lh := 0.0
-		var room: float = uh - 16 - (22 + 30 + 8 + 40 + 10 + 6 * 22 + 8 + 14 + 40 + 24)   # reward lines that do not fit are folded into one
+		var room: float = uh - 16 - (22 + 30 + 8 + 40 + 10 + 6 * 22 + 8 + 14 + BIG_H + 22)   # reward lines that do not fit are folded into one
 		var all_n: int = lines.size()
 		for i in all_n:
 			var hh: float = mh(lines[i], pw - 40) + 4
@@ -398,58 +387,25 @@ func _layout_ov() -> void:
 				break
 			lh += hh
 		over_lines = lines
-		var ph: float = 22 + 30 + 8 + 40 + 10 + 6 * 22 + 8 + lh + 14 + 40 + 24
+		var ph: float = 22 + 30 + 8 + 40 + 10 + 6 * 22 + 8 + lh + 14 + BIG_H + 22
 		panel = Rect2(round(uw / 2 - pw / 2), maxf(8.0, round(uh / 2 - ph / 2)), pw, ph)
-		_row(ov_btns, panel.end.y - 24 - 40)
+		_row(ov_btns, panel.end.y - 22 - BIG_H)
 
-# ---- pixel-art pieces (assets/ui) ----
-## A 9-patch (or, with my = 0, a 3-slice) of assets/ui/<key>.png, cached.
-func _box(key: String, mx: int, my: int) -> StyleBoxTexture:
-	if not _sb.has(key):
-		var sb := StyleBoxTexture.new()
-		sb.texture = Art.tex("ui/" + key)
-		sb.texture_margin_left = mx; sb.texture_margin_right = mx
-		sb.texture_margin_top = my; sb.texture_margin_bottom = my
-		_sb[key] = sb
-	return _sb[key]
-
+# ---- the shared kit (scripts/ui/kit.gd) on this overlay's panel ----
 func _nine(ci: CanvasItem, key: String, r: Rect2, mx: int, my: int, mod: Color = Color.WHITE) -> void:
-	var sb := _box(key, mx, my)
-	sb.modulate_color = mod
-	sb.draw(ci.get_canvas_item(), r)
+	Kit.nine(ci, key, r, mx, my, mod)
 
-## The brass-rimmed plate all overlays sit on. head = height of the lit title band.
 func _paint_panel(c: Control, head: float = 50.0) -> void:
-	var p := panel
-	c.draw_rect(Rect2(p.position + Vector2(1, 2), p.size + Vector2(10, 12)), Color(0, 0, 0, .5))
-	_nine(c, "ui_panel", p.grow(6), 16, 16)
-	c.draw_rect(Rect2(p.position, Vector2(p.size.x, head)), Color("29366f"))
-	c.draw_texture_rect(Art.tex("ui/ui_dither"), Rect2(p.position.x, p.position.y + head, p.size.x, 2), true, Color("29366f"))
-	c.draw_rect(Rect2(p.position, Vector2(p.size.x, 1)), Color(0, 0, 0, .35))      # the rim's shadow on the plate
-	c.draw_rect(Rect2(p.position, Vector2(1, p.size.y)), Color(0, 0, 0, .25))
+	Kit.panel(c, panel, head)
 
-## Title with a rule and a small gear on either side.
 func _paint_title(c: Control, s: String, y: float, fs: int) -> void:
-	var cx: float = round(uw / 2)
-	tx(c, s, cx, y, GOLD, fs, 1, 2 if fs == 24 else 1)
-	var half: float = ceil(tw(s, fs) / 2)
-	var my: float = y + (15.0 if fs == 24 else 8.0)
-	var x0: float = panel.position.x + 14
-	var x1: float = cx - half - 30
-	if x1 - x0 < 6: return
-	for sd in [-1.0, 1.0]:
-		var gx: float = cx + sd * (half + 20)
-		c.draw_texture(Art.tex("ui/ui_title_gear"), Vector2(gx - 8, my - 8))
-		var lx: float = x0 if sd < 0 else uw - x1
-		c.draw_rect(Rect2(lx, my, x1 - x0, 1), Color("c8862e"))
-		c.draw_rect(Rect2(lx, my + 1, x1 - x0, 1), Color(0, 0, 0, .4))
-		c.draw_rect(Rect2((x0 - 1) if sd < 0 else (uw - x0 - 2), my - 1, 3, 3), GOLD)
+	Kit.title(c, font, s, round(uw / 2), y, fs, panel.position.x + 14, panel.end.x - 14)
 
 func _paint_ov() -> void:
 	if ov_mode == "" or g == null: return
 	var c := ov
 	var age: int = Time.get_ticks_msec() - _ov_t0
-	c.draw_rect(Rect2(0, 0, uw, uh), Color(10 / 255.0, 11 / 255.0, 22 / 255.0, .78 if age >= 90 or ov_mode != "lvl" else .45))
+	c.draw_rect(Rect2(0, 0, uw, uh), Color(Kit.SHADE, .78 if age >= 90 or ov_mode != "lvl" else .45))
 	var cx: float = uw / 2
 	var y: float = panel.position.y + 22
 	if ov_mode == "lvl":
@@ -479,7 +435,10 @@ func _paint_ov() -> void:
 		tx(c, "모은 것은 남는다.", cx, y + 20, QUIET, 12, 1, 0)
 		y += 50
 		var rows := [["생존 시간", str(o.time)], ["처치 수", str(o.kills)], ["도달 레벨", str(o.lvl)], ["최고 기록", str(o.best)], ["최고 콤보", str(o.combo)], ["받은 금화", "+" + str(o.gold)]]
-		for r in rows:
+		Kit.plate(c, Rect2(cx - 96, y - 6, 192, 6 * 22 + 6), Kit.STEEL)
+		for i in rows.size():
+			var r: Array = rows[i]
+			if i > 0: c.draw_rect(Rect2(cx - 88, y - 4, 176, 1), Kit.LINE)
 			tx(c, r[0], cx - 80, y, PAPER, 12, 0, 0)
 			tx(c, r[1], cx + 80, y, GOLD, 12, 2, 0)
 			y += 22
@@ -628,9 +587,9 @@ func _draw_card(ci: CanvasItem, card: Dictionary, i: int, sz: Vector2, pos: Vect
 	# tag: a ribbon / plate over the top edge
 	if card.has("tag") and art != "common":
 		var tg: String = card.tag
-		var tgw: float = round(tw(tg)) + (26 if art == "rare" else 20)
-		_nine(ci, "ui_tag_" + art, Rect2(round(w / 2 - tgw / 2), -8, tgw, 18), 11, 0)
-		tx(ci, tg, round(w / 2), -7 if art == "rare" else -6, L.tagfg, 12, 1, 0)
+		var tgw: float = Kit.label_w(font, tg, 3) + 36              # a stone and breathing room at either end
+		_nine(ci, "ui_tag_" + art, Rect2(round(w / 2 - tgw / 2), -TAG_UP, tgw, 24), 13, 0)
+		Kit.label(ci, font, tg, round(w / 2), -TAG_UP + 3, L.tagfg, 3)
 	# key hint: a small cap let into the bottom edge
 	ci.draw_texture(Art.tex("ui/ui_key_" + art), Vector2(round(w / 2) - 9, h - 12))
 	tx(ci, str(i + 1), round(w / 2), h - 12, DIM if not hover else PAPER, 12, 1, 0)
