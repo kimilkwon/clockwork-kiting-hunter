@@ -5,6 +5,7 @@ var game: Node2D
 var menu: CanvasLayer
 
 func _ready() -> void:
+	get_tree().quit_on_go_back = false      # the phone's back button is handled below
 	game = load("res://scripts/game.gd").new()
 	game.name = "Game"
 	add_child(game)
@@ -23,3 +24,13 @@ func _on_closed(open_training: bool) -> void:
 	menu.open_menu()
 	if open_training:
 		menu.open_training()
+
+## Android back button / gesture: step back one screen; leave the game only from the main menu.
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_WM_GO_BACK_REQUEST or game == null: return
+	var st: String = game.state
+	if st == "play" or st == "pause": game.togglePause()
+	elif st == "over": game.quit_to_menu()
+	elif st != "idle": pass                                  # choosing a card: nothing to go back to
+	elif menu.screen != "menu": menu.back()
+	else: get_tree().quit()

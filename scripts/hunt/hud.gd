@@ -108,12 +108,25 @@ func _place(c: Control, x: float, y: float, w: float, h: float) -> void:
 
 var over_lines: Array = []
 
+## Space to leave free at left/top (position) and right/bottom (size), in window pixels. Zero on desktop.
+static func _insets(sz: Vector2) -> Rect2:
+	if not OS.has_feature("mobile"): return Rect2()
+	var safe: Rect2i = DisplayServer.get_display_safe_area()
+	var win: Vector2i = DisplayServer.window_get_size()
+	if safe.size.x <= 0 or win.x <= 0: return Rect2()
+	var k: float = sz.x / float(win.x)
+	return Rect2(maxf(0, safe.position.x) * k, maxf(0, safe.position.y) * k, maxf(0, win.x - safe.end.x) * k, maxf(0, win.y - safe.end.y) * k)
+
 func layout() -> void:
 	if base == null: return
 	var sz: Vector2 = get_viewport().get_visible_rect().size
 	U = clampf(floor(min(sz.x, sz.y) / 360.0), 1.0, 4.0)
 	scale = Vector2(U, U)
 	uw = floor(sz.x / U); uh = floor(sz.y / U)
+	# phones: keep the HUD clear of the notch / camera hole and the rounded corners
+	var ins := _insets(sz)
+	offset = Vector2(ins.position.x, ins.position.y)
+	uw = floor((sz.x - ins.position.x - ins.size.x) / U); uh = floor((sz.y - ins.position.y - ins.size.y) / U)
 	_place(base, 0, 0, uw, uh)
 	_place(ov, 0, 0, uw, uh)
 	_place(fx, 0, 0, uw, uh)

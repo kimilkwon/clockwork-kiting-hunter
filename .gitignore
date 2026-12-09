@@ -1,4 +1,10 @@
 .godot/
 *.translation
-export_presets.cfg
 .DS_Store
+*.apk
+*.aab
+*.keystore
+*.jks
+*.idsig
+android/build/
+build/
