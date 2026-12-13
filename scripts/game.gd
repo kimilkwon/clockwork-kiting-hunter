@@ -67,7 +67,7 @@ const UPG := [
 	{ "id": "range", "ic": "range", "n": "긴 사거리", "d": "사거리 +12%" },
 	{ "id": "spd", "ic": "spd", "n": "가벼운 발", "d": "이동 속도 +8%" },
 	{ "id": "knock", "ic": "knock", "n": "묵직한 볼트", "d": "볼트 넉백 +40%" },
-	{ "id": "magnet", "ic": "magnet", "n": "자석", "d": "보석 획득 범위 +40%" },
+	{ "id": "xp", "ic": "helm", "n": "숙련", "d": "경험치 획득 +15%" },
 ]
 const RARE_HP := { "id": "hp", "cls": "rare", "tag": "희귀", "ic": "hp", "n": "튼튼한 몸", "d": "최대 HP +3, 체력 3 회복" }
 const RARE_ROLL := { "id": "roll", "cls": "rare", "tag": "희귀", "ic": "roll", "n": "앞구르기", "d": "스킬 획득 · 구르는 동안 무적 (Shift / 버튼)" }
@@ -399,7 +399,7 @@ func _upg_max(id: String) -> bool:
 		"range": return h.rng > 150
 		"spd": return h.spd > 95
 		"knock": return h.kb >= 2.6
-		"magnet": return h.magnet > 110
+		"xp": return h.xpN >= 5
 	return false
 
 func _apply(c: Dictionary) -> void:
@@ -411,7 +411,8 @@ func _apply(c: Dictionary) -> void:
 		"range": h.rng *= 1.12
 		"spd": h.spd *= 1.08
 		"knock": h.kb += .4
-		"magnet": h.magnet *= 1.4
+		"xp":
+			h.xpB += .15; h.xpN += 1
 		"hp":
 			h.mhp += 3; h.hp = mini(h.mhp, h.hp + 3)
 		"roll": h.hasRoll = true
@@ -575,6 +576,7 @@ func ai() -> Vector2:
 	var gem = null
 	var gd := 170.0
 	for g: Dictionary in gems:
+		if int(g.kind) == 0: continue                                 # light shards come by themselves
 		var d: float = Vector2(g.x - h.x, g.y - h.y).length()
 		if d < gd:
 			gd = d; gem = g
@@ -901,7 +903,7 @@ func _pt(x: float, y: float, vx: float, vy: float, l: float, c: Color) -> void:
 
 func _gem(x: float, y: float, kind: int, v: float = 0.0, ph: float = 0.0, boss: bool = false) -> void:
 	## kind: 0 experience shard, 1 heart, 2 chest, 3 item sack
-	gems.append({ "x": x, "y": y, "kind": kind, "v": v, "ph": ph, "boss": boss, "pull": false, "done": false })
+	gems.append({ "x": x, "y": y, "kind": kind, "v": v, "ph": ph, "boss": boss, "pull": false, "done": false, "age": 0.0 })
 
 func enemyFrame(e: En) -> Array:
 	return e.frames[int(e.an * e.fps) % 2]
@@ -915,8 +917,8 @@ func openChest() -> void:
 		var v: int = 15 + int(randf() * 21)
 		gold += v; tx = "금화 +%d" % v
 	elif r < .6:
-		for g: Dictionary in gems: g.pull = true
-		tx = "빛 조각이 모두 모여든다"
+		h.xp += float(xpNeed(h.lvl)) * .5
+		tx = "경험치 절반 충전"
 	elif r < .75:
 		h.hp = mini(h.mhp, h.hp + 4); tx = "체력 +4"
 	elif r < .9 or h.st.is_empty():
@@ -1752,8 +1754,12 @@ func _after(dt: float) -> void:
 		var dx: float = h.x - g.x; var dy: float = h.y - g.y
 		var d: float = sqrt(dx * dx + dy * dy)
 		if d == 0.0: d = 1.0
-		if d < h.magnet or g.pull:
-			g.pull = true; g.x += dx / d * 170 * dt; g.y += dy / d * 170 * dt
+		g.age += dt
+		if d < h.magnet or g.pull or (int(g.kind) == 0 and g.age > .35):   # light shards come by themselves, from any distance
+			g.pull = true
+			var gs: float = minf(520.0, 170.0 + maxf(0.0, g.age - .35) * 260.0) if int(g.kind) == 0 else 170.0
+			var stp: float = minf(d, gs * dt)
+			g.x += dx / d * stp; g.y += dy / d * stp
 		if d < 7:
 			g.done = true; any_done = true
 			match int(g.kind):

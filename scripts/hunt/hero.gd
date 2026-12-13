@@ -21,6 +21,7 @@ var orbA := 0.0
 var shots := 1
 var pierce := 0
 var magnet := 44.0
+var xpN := 0
 var inv := 0.0
 var lvl := 1
 var xp := 0.0

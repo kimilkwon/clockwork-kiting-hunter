@@ -1,6 +1,6 @@
 extends Node
 ## Sound of the hunt (web: the tiny WebAudio synth). Every effect is one oscillator with an exponential pitch and volume
-## ramp, rendered once into an AudioStreamWAV. Each stage's music loop is rendered whole on a worker thread.
+## ramp, rendered once into an AudioStreamWAV. Each stage's music loop is a WAV file rendered ahead of time by tools/render_music.gd (rendering it on a worker thread at run time crashed on phones).
 
 const RATE := 22050
 const GAIN := 3.0                      ## the web master level is very low; lift it a little
@@ -91,7 +91,6 @@ func play(k: String) -> void:
 
 # ---- music: one small loop per stage ----
 func _render_song(i: int) -> void:
-	Trail.mark("음악 만들기 시작 %d" % i)
 	var song: Dictionary = SONGS[i]
 	var sp: float = 60.0 / float(song.bpm) / 2.0
 	var lead: Array = song.lead
@@ -114,7 +113,6 @@ func _render_song(i: int) -> void:
 	_mx.lock()
 	_songs[i] = w
 	_mx.unlock()
-	Trail.mark("음악 만들기 끝 %d" % i)
 
 static func _tone(buf: PackedFloat32Array, note: int, type: String, at: int, dur: float, vol: float) -> void:
 	if note == 0: return
@@ -137,13 +135,13 @@ func music_update() -> void:
 	if not on:
 		if _music.playing: _music.stream_paused = true
 		return
-	_mx.lock()
-	var ok: bool = _songs.has(want)
-	_mx.unlock()
-	if not ok:
-		if not _song_task.has(want):
-			_song_task[want] = WorkerThreadPool.add_task(_render_song.bind(want))
-		return
+	if not _songs.has(want):                                         # the loops are files made ahead of time (tools/render_music.gd)
+		Trail.mark("음악 불러오기 %d" % want)
+		var w: AudioStreamWAV = load("res://assets/music/song%d.wav" % want)
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_begin = 0
+		w.loop_end = int(round(w.get_length() * w.mix_rate))
+		_songs[want] = w
 	if _cur_song != want or not _music.playing:
 		_cur_song = want
 		Trail.mark("음악 재생 %d" % want)
@@ -154,6 +152,3 @@ func music_update() -> void:
 func music_stop() -> void:
 	_music.stop()
 	_cur_song = -1
-
-func _exit_tree() -> void:
-	for k in _song_task: WorkerThreadPool.wait_for_task_completion(_song_task[k])
