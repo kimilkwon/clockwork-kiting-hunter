@@ -247,28 +247,53 @@ func telegraph(e) -> void:
 		k2 += 1
 	_unrot()
 
-## the clock tower: everything is dark except what the hunter's lamp reaches
+## the clock tower: everything is dark except what the hunter's lamp reaches.
+## The lamp's stepped circle is one cached texture per radius (drawn once) plus four rects around it,
+## instead of several rects per screen row every frame.
+var _lamp := {}
+
+func _lamp_tex(r1: int) -> Texture2D:
+	if _lamp.has(r1): return _lamp[r1]
+	if _lamp.size() > 24: _lamp.clear()
+	var n: int = 2 * r1 + 1
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var base := Color(6 / 255.0, 6 / 255.0, 20 / 255.0, 1)
+	for dy in range(-r1, r1 + 1):
+		var w1: int = int(sqrt(float(r1 * r1 - dy * dy)))
+		for dx in range(-r1, r1 + 1):
+			var a: float = 0.0
+			if dx < -w1 or dx >= w1: a = .68
+			else:
+				var k: int = -dx if dx < 0 else dx + 1                 # how far from the middle column, as the row spans were cut
+				var rr2: int = _lamp_r2; var rr3: int = _lamp_r3
+				var w2: int = int(sqrt(float(rr2 * rr2 - dy * dy))) if absi(dy) <= rr2 else 0
+				var w3: int = int(sqrt(float(rr3 * rr3 - dy * dy))) if absi(dy) <= rr3 else 0
+				if k > w2: a = .68 * .65
+				elif k > w3: a = .68 * .65 * .5
+			img.set_pixel(dx + r1, dy + r1, Color(base.r, base.g, base.b, a))
+	var t := ImageTexture.create_from_image(img)
+	_lamp[r1] = t
+	return t
+
+var _lamp_r2 := 0
+var _lamp_r3 := 0
+
 func darkness(sx: float, sy: float, rad: float) -> void:
 	sx = round(sx); sy = round(sy)
 	var VW: float = g.VW; var VH: float = g.VH
 	var c0 := Color(6 / 255.0, 6 / 255.0, 20 / 255.0, .68)
-	var c1 := Color(6 / 255.0, 6 / 255.0, 20 / 255.0, .68 * .65)
-	var c2 := Color(6 / 255.0, 6 / 255.0, 20 / 255.0, .68 * .65 * .5)
-	var r1: int = int(rad); var r2: int = int(rad * .84); var r3: int = int(rad * .66)
+	var r1: int = int(rad)
+	_lamp_r2 = int(rad * .84); _lamp_r3 = int(rad * .66)
+	var key: int = r1 * 1000000 + _lamp_r2 * 1000 + _lamp_r3
+	if not _lamp.has(key):
+		_lamp[key] = _lamp_tex(r1)
+		_lamp.erase(r1)
 	if sy - r1 > 0: R(0, 0, VW, sy - r1, c0)
 	if sy + r1 + 1 < VH: R(0, sy + r1 + 1, VW, VH - (sy + r1 + 1), c0)
-	for dy in range(-r1, r1 + 1):
-		var y: float = sy + dy
-		if y < 0 or y >= VH: continue
-		var w1: int = int(sqrt(float(r1 * r1 - dy * dy)))
-		var w2: int = int(sqrt(float(r2 * r2 - dy * dy))) if absi(dy) <= r2 else 0
-		var w3: int = int(sqrt(float(r3 * r3 - dy * dy))) if absi(dy) <= r3 else 0
-		if sx - w1 > 0: R(0, y, sx - w1, 1, c0)
-		if sx + w1 < VW: R(sx + w1, y, VW - sx - w1, 1, c0)
-		if w1 > w2:
-			R(sx - w1, y, w1 - w2, 1, c1); R(sx + w2, y, w1 - w2, 1, c1)
-		if w2 > w3:
-			R(sx - w2, y, w2 - w3, 1, c2); R(sx + w3, y, w2 - w3, 1, c2)
+	var y0: float = maxf(0, sy - r1); var y1: float = minf(VH, sy + r1 + 1)
+	if sx - r1 > 0: R(0, y0, sx - r1, y1 - y0, c0)
+	if sx + r1 + 1 < VW: R(sx + r1 + 1, y0, VW - (sx + r1 + 1), y1 - y0, c0)
+	draw_texture(_lamp[key], Vector2(sx - r1, sy - r1))
 
 func drawBow(h, hop: float) -> void:
 	var B: Dictionary = weap[g.CI] if weap[g.CI] != null else bows[Meta.bow_tier()]
