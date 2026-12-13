@@ -21,18 +21,18 @@ const TAU_W := 6.2832
 const BASE := {
 	"cog": { "hp": 3, "spd": 36, "dmg": 1, "r": 5, "xp": 1, "pat": "lane", "dlen": 100, "wind": .6, "rest": .5, "cdA": 2.5, "cdB": 2, "near": 30, "dashT": .26 },
 	"tin": { "hp": 2, "spd": 30, "dmg": 1, "r": 4, "xp": 1, "pat": "shoot", "dlen": 110, "wind": .7, "rest": .5, "cdA": 3.5, "cdB": 2.5, "near": 30, "reach": 105, "always": true },
-	"drone": { "hp": 2, "spd": 46, "dmg": 2, "r": 5, "xp": 1, "pat": "meteor", "marks": 1, "dlen": 0, "wind": .8, "rest": .3, "cdA": 3.5, "cdB": 2, "near": 0, "reach": 95, "always": true },
-	"pend": { "hp": 4, "spd": 32, "dmg": 2, "r": 5, "xp": 2, "pat": "lane", "dlen": 70, "wind": .4, "rest": .5, "cdA": 2.2, "cdB": 1.2, "near": 20, "dashT": .13 },
+	"drone": { "hp": 2, "spd": 46, "dmg": 2, "r": 5, "xp": 1, "pat": "meteor", "marks": 1, "dlen": 0, "wind": 1.05, "rest": .3, "cdA": 3.5, "cdB": 2, "near": 0, "reach": 95, "always": true },
+	"pend": { "hp": 4, "spd": 32, "dmg": 2, "r": 5, "xp": 2, "pat": "lane", "dlen": 70, "wind": .55, "rest": .5, "cdA": 2.2, "cdB": 1.2, "near": 20, "dashT": .13 },
 	"loco": { "hp": 10, "spd": 22, "dmg": 2, "r": 7, "xp": 3, "pat": "lane", "dlen": 170, "wind": 1.1, "rest": 1.3, "cdA": 4.5, "cdB": 3, "near": 50, "dashT": .32, "always": true },
-	"turret": { "hp": 5, "spd": 22, "dmg": 2, "r": 6, "xp": 3, "pat": "beam", "blen": 140, "dlen": 140, "wind": .9, "rest": .5, "cdA": 3, "cdB": 1.5, "near": 0, "reach": 135, "ranged": true },
+	"turret": { "hp": 5, "spd": 22, "dmg": 2, "r": 6, "xp": 3, "pat": "beam", "blen": 140, "dlen": 140, "wind": 1.1, "rest": .5, "cdA": 4, "cdB": 1.5, "near": 0, "reach": 135, "ranged": true },
 	"spring": { "hp": 5, "spd": 12, "dmg": 1, "r": 5, "xp": 2, "pat": "leap", "dlen": 52, "wind": .4, "rest": .35, "cdA": .5, "cdB": .5, "near": 0, "lr": 11, "always": true, "reach": 400 },
 	"doll": { "hp": 7, "spd": 26, "dmg": 1, "r": 6, "xp": 2, "pat": "lane", "dlen": 70, "wind": .5, "rest": .5, "cdA": 3, "cdB": 2, "near": 25, "dashT": .2 },
 	"dollmini": { "hp": 2, "spd": 46, "dmg": 1, "r": 3, "xp": 1, "pat": "lane", "dlen": 40, "wind": .35, "rest": .3, "cdA": 2, "cdB": 1.5, "near": 14, "dashT": .14 },
 	"bomb": { "hp": 4, "spd": 42, "dmg": 3, "r": 5, "xp": 2, "pat": "boom", "dlen": 0, "wind": .85, "rest": .3, "cdA": .1, "cdB": .1, "near": 0, "reach": 24, "always": true },
 	"magnet": { "hp": 6, "spd": 30, "dmg": 1, "r": 5, "xp": 3, "pat": "pull", "dlen": 0, "wind": .7, "rest": .4, "cdA": 3.5, "cdB": 1.5, "near": 20, "reach": 92, "always": true },
 	"cuckoo": { "hp": 5, "spd": 22, "dmg": 2, "r": 6, "xp": 3, "pat": "blink", "dlen": 0, "wind": .7, "rest": .9, "cdA": 4, "cdB": 2, "near": 40, "reach": 170, "novaN": 4, "always": true },
-	"drill": { "hp": 10, "spd": 18, "dmg": 3, "r": 6, "xp": 4, "pat": "burrow", "dlen": 0, "wind": .95, "rest": 1.2, "cdA": 2.6, "cdB": 1.5, "near": 30, "reach": 180, "always": true },
-	"lamp": { "hp": 4, "spd": 30, "dmg": 2, "r": 5, "xp": 3, "pat": "meteor", "dlen": 0, "wind": .9, "rest": .5, "cdA": 3.2, "cdB": 1.5, "near": 0, "reach": 135, "always": true },
+	"drill": { "hp": 10, "spd": 18, "dmg": 3, "r": 6, "xp": 4, "pat": "burrow", "dlen": 0, "wind": 1.2, "rest": 1.2, "cdA": 2.6, "cdB": 1.5, "near": 30, "reach": 180, "always": true },
+	"lamp": { "hp": 4, "spd": 30, "dmg": 2, "r": 5, "xp": 3, "pat": "meteor", "dlen": 0, "wind": 1.1, "rest": .5, "cdA": 3.2, "cdB": 1.5, "near": 0, "reach": 135, "always": true },
 	"organ": { "hp": 6, "spd": 30, "dmg": 1, "r": 5, "xp": 4, "pat": "lane", "dlen": 60, "wind": .5, "rest": .5, "cdA": 4, "cdB": 2, "near": 20, "dashT": .2 },
 	"snip": { "hp": 5, "spd": 30, "dmg": 2, "r": 5, "xp": 2, "pat": "lane", "dlen": 62, "wind": .4, "rest": .5, "cdA": 1.6, "cdB": 1, "near": 12, "dashT": .12, "always": true },
 	"claw": { "hp": 2, "spd": 58, "dmg": 1, "r": 4, "xp": 2, "pat": "swoop", "dlen": 120, "wind": .45, "rest": .3, "cdA": 2.5, "cdB": 2, "near": 50, "dashT": .22 },
@@ -52,7 +52,7 @@ const BOSSES := [
 const STAGES := [
 	{ "name": "톱니 광장", "voice": "대시계탑이 멈춘 날, 광장의 기계들이 제멋대로 돌기 시작했다.", "mix": [["cog", .6], ["tin", .4]] },
 	{ "name": "증기 공장", "voice": "불을 끄는 사람이 없으면 용광로는 식지 않는다.", "mix": [["loco", .3], ["pend", .35], ["tin", .35]] },
-	{ "name": "시계탑 내부", "voice": "등불이 닿는 곳까지만 보인다. 추 소리를 따라가라.", "dark": true, "mix": [["drone", .35], ["turret", .35], ["pend", .3]] },
+	{ "name": "시계탑 내부", "voice": "등불이 닿는 곳까지만 보인다. 추 소리를 따라가라.", "dark": true, "mix": [["drone", .28], ["turret", .27], ["pend", .45]] },
 	{ "name": "천문대 옥상", "voice": "태엽을 감은 손이 이 위에 있다.", "mix": [["cog", .2], ["loco", .2], ["turret", .2], ["drone", .2], ["tin", .2]] },
 ]
 const EXTRA := [["claw", "hammer"], ["snip", "knight", "mine"], ["screw", "knight"], ["claw", "hammer", "mine"]]
@@ -637,11 +637,11 @@ func _frames(key: String, pal: int) -> Array:
 
 func diff() -> void:
 	var s: float = t / 60.0
-	d_hp = 1 + .55 * s + .05 * s * s
-	d_every = maxf(.3, 1 - .17 * s)
+	d_hp = 1 + .5 * s + .05 * s * s
+	d_every = maxf(.3, 1 - .14 * s)
 	d_count = 1 + int(s / 4.0)
 	d_elite = clampf((s - .55) * .14, 0.0, .5)
-	d_spd = 1 + minf(.4, s * .06)
+	d_spd = 1 + minf(.4, s * .05)
 	d_dmg = int(s / 4.0)
 
 func xpNeed(l: int) -> int: return int(round(3 + 2 * l + .4 * l * l))
@@ -707,7 +707,7 @@ func aimLeap(e: En) -> void:
 		e.tx = e.x; e.ty = e.y; e.R = 26
 		return
 	if e.pat == &"burrow":
-		e.tx = clampX(h.x + h.ax * h.spd * .3); e.ty = clampY(h.y + h.ay * h.spd * .3); e.R = 19
+		e.tx = clampX(h.x + h.ax * h.spd * .1); e.ty = clampY(h.y + h.ay * h.spd * .1); e.R = 19
 		return
 	if e.pat != &"leap": return
 	var tx: float = h.x + h.ax * h.spd * .25 - e.x
@@ -726,6 +726,16 @@ func _fx(k: String, x: float, y: float, tt: float, extra: Dictionary = {}) -> vo
 	if not extra.is_empty(): f.merge(extra)
 	fx.append(f)
 
+static func _is_mark(p: StringName) -> bool:
+	return p == &"meteor" or p == &"burrow" or p == &"blink" or p == &"leap" or p == &"pool"
+
+## machines that are winding up a strike on marked ground right now (bosses not counted)
+func _marks_now() -> int:
+	var n := 0
+	for o: En in en:
+		if not o.boss and o.st == &"aim" and _is_mark(o.pat): n += 1
+	return n
+
 func _hd(x: float, y: float) -> float:     ## distance from the hunter
 	return sqrt((h.x - x) * (h.x - x) + (h.y - y) * (h.y - y))
 
@@ -740,7 +750,7 @@ func act(e: En) -> void:
 		_fx("land", e.x, e.y, .35, { "R": e.R })
 		burst(e.x, e.y, C_GOLD, 22, 90); burst(e.x, e.y, C_ORANGE, 14, 60)
 		sfx.play("fire"); shake = .1
-		if _hd(e.x, e.y) < e.R + 3: hurt(e.dmg)
+		if _hd(e.x, e.y) < e.R - 3: hurt(e.dmg)
 		for o: En in en:
 			if o != e and not o.boss and o.st != &"spawn" and Vector2(o.x - e.x, o.y - e.y).length() < e.R:
 				o.hp -= 6; o.fl = .12
@@ -750,7 +760,7 @@ func act(e: En) -> void:
 		_fx("land", e.x, e.y, .3, { "R": 92.0 })
 		sfx.play("wave")
 		if _hd(e.x, e.y) < 92 and h.rollT <= 0 and h.inv <= 0:
-			h.pullT = .8; h.pullE = e
+			h.pullT = .8; h.pullE = e; e.hc = 1.1                  # the pull itself is the attack: no bump while it drags
 			burst(h.x, h.y, C_CYAN, 8, 40)
 		endAct(e); e.rush = 1.6
 	elif p == &"web":                                    # a web: no wound, but the feet stick
@@ -758,10 +768,10 @@ func act(e: En) -> void:
 		sfx.play("dash"); endAct(e); e.rush = 2.2
 	elif p == &"burrow":                                 # up through the ground under the mark
 		burst(e.x, e.y, C_BROWN, 12, 50)
-		e.x = e.tx; e.y = e.ty
+		e.x = e.tx; e.y = e.ty; e.hc = .6                    # stepping off the mark is enough: no bump as it surfaces
 		burst(e.x, e.y, C_BROWN, 18, 80); sfx.play("kill")
 		_fx("land", e.x, e.y, .3, { "R": e.R })
-		if _hd(e.x, e.y) < e.R + 3: hurt(e.dmg)
+		if _hd(e.x, e.y) < e.R - 3: hurt(e.dmg)
 		endAct(e)
 	elif p == &"howl":                                   # calls a squad
 		for k in 3:
@@ -772,7 +782,7 @@ func act(e: En) -> void:
 		for m: Vector2 in e.mt:
 			_fx("bolt", m.x, m.y, .25); _fx("land", m.x, m.y, .3, { "R": 16.0 })
 			burst(m.x, m.y, C_ORANGE, 8, 70)
-			if _hd(m.x, m.y) < 18: hurt(e.dmg)
+			if _hd(m.x, m.y) < 13: hurt(e.dmg)
 		sfx.play("fire"); endAct(e)
 	elif p == &"pool":                                   # the marks stay scalding for a while
 		for m: Vector2 in e.mt:
@@ -782,7 +792,7 @@ func act(e: En) -> void:
 		var BL: float = e.blen if e.blen > 0 else 280.0
 		var u: float = clampf((h.x - e.x) * e.dx + (h.y - e.y) * e.dy, 0.0, BL)
 		var qx: float = h.x - e.x - e.dx * u; var qy: float = h.y - e.y - e.dy * u
-		if qx * qx + qy * qy < 81: hurt(e.dmg + 1)
+		if qx * qx + qy * qy < 49: hurt(e.dmg + 1)
 		_fx("beam", e.x, e.y, .3, { "ux": e.dx, "uy": e.dy, "L": BL })
 		sfx.play("wave"); endAct(e)
 	elif p == &"blink":                                  # gone, and back beside the hunter in a ring of shots
@@ -1602,7 +1612,9 @@ func _enemies(dt: float) -> void:
 					var p := e.pat
 					var reach: float = e.reach
 					if reach <= 0: reach = 240.0 if (p != &"lane" and p != &"leap" and p != &"shoot" and p != &"swoop") else (e.dlen * 1.1 if p == &"leap" else e.dlen * .85)
-					if e.has_lock or (d > e.near and d < reach):
+					if not e.boss and _is_mark(p) and _marks_now() >= (2 if stage < 4 else 3):
+						e.dcd = .35 + randf() * .3              # wait for a turn
+					elif e.has_lock or (d > e.near and d < reach):
 						e.st = &"aim"; e.stT = e.wind; e.dx = nx; e.dy = ny
 						if e.has_lock:
 							e.dx = e.lockx; e.dy = e.locky; e.stT = .45
@@ -1636,7 +1648,7 @@ func _enemies(dt: float) -> void:
 				burst(e.x, e.y + 4, C_DUST, 24 if e.boss else 10, 60); sfx.play("kill")
 				if e.boss: shake = .15
 				_fx("land", e.x, e.y, .25, { "R": e.R })
-				if _hd(e.x, e.y) < e.R + 3: hurt(e.dmg)
+				if _hd(e.x, e.y) < e.R - 3: hurt(e.dmg)
 				if e.type == &"spring" and e.dasher:
 					for i in 4:
 						var a: float = i * 1.5708 + .785
