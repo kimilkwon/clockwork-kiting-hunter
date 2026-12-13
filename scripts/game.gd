@@ -647,6 +647,7 @@ func diff() -> void:
 func xpNeed(l: int) -> int: return int(round(3 + 2 * l + .4 * l * l))
 
 func spawn(type: String) -> En:
+	Trail.mark("등장 " + type)
 	var x := 0.0; var y := 0.0
 	var i := 0
 	while true:
@@ -731,6 +732,7 @@ func _hd(x: float, y: float) -> float:     ## distance from the hunter
 ## the wind-up is over: the enemy does its move
 func act(e: En) -> void:
 	var p := e.pat
+	Trail.mark("행동 %s:%s" % [e.type, p])
 	if p == &"leap":
 		e.st = &"leap"; e.stT = .38; e.sx0 = e.x; e.sy0 = e.y
 		sfx.play("roll")

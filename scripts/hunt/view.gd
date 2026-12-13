@@ -180,6 +180,7 @@ func _unrot() -> void:
 
 ## where an enemy is about to strike, drawn before it moves: a lane, a landing zone or a firing line
 func telegraph(e) -> void:
+	Trail.mark("예고선 %s:%s" % [e.type, e.pat])
 	var p: float = 1.0 if e.st == &"leap" else 1 - e.stT / e.wind
 	var locked: bool = e.st == &"leap" or e.stT <= .3
 	var pat: StringName = e.pat
@@ -324,6 +325,7 @@ func drawEnemy(o, h) -> void:
 	var sx := 1.0; var sy := 1.0; var ox := 0.0; var oy := 0.0
 	var ty: StringName = o.type
 	var st: StringName = o.st
+	Trail.mark("그림 %s:%s" % [ty, st])
 	if ty == &"drone": oy = -6 + sin(o.an * 5) * 1.5
 	elif ty == &"screw": oy = -3 + sin(o.an * 14)
 	elif ty == &"organ":
@@ -367,6 +369,7 @@ func drawEnemy(o, h) -> void:
 
 func _draw() -> void:
 	if g == null or g.state == "idle" or g.h == null: return
+	Trail.frame()
 	var h = g.h
 	var VW: float = g.VW; var VH: float = g.VH
 	var gt: float = g.t
@@ -408,6 +411,7 @@ func _draw() -> void:
 	for z in g.zones:                                            # ground marks of the strategy skills
 		if z.t < .6 and int(gt * 14) % 2 == 1: continue
 		var zk: String = z.k
+		Trail.mark("장판 " + zk)
 		if zk == "pasture" or zk == "whirl":
 			var gr: bool = zk == "pasture"
 			fill_disc(z.x, z.y, z.R, Color(167 / 255.0, 240 / 255.0, 112 / 255.0, .22) if gr else Color(239 / 255.0, 125 / 255.0, 87 / 255.0, .16))
@@ -481,6 +485,7 @@ func _draw() -> void:
 	for f in g.fx:
 		var p: float = 1 - f.t / f.T
 		var fk: String = f.k
+		Trail.mark("효과 " + fk)
 		if fk == "die": spr(f.sp, f.x, f.y, f.flip, true, 1 + p * .7, maxf(.08, 1 - p))
 		elif fk == "spark":
 			var big: bool = f.big
@@ -579,6 +584,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	if T.has("tint"): R(0, 0, VW, VH, T.tint)
 	if g.slowT > 0: R(0, 0, VW, VH, Color(65 / 255.0, 166 / 255.0, 246 / 255.0, .14))
+	if T.get("dark", false): Trail.mark("어둠 r%d" % int(h.rng + 16))
 	if T.get("dark", false): darkness(h.x - camX, h.y - camY, h.rng + 16 + int(gt * 9) % 2)
 	if g.fade > 0: R(0, 0, VW, VH, Color(244 / 255.0, 244 / 255.0, 244 / 255.0, minf(.85, g.fade * 1.7)))
 	if g.flash > 0: R(0, 0, VW, VH, Color(177 / 255.0, 62 / 255.0, 83 / 255.0, minf(1.0, g.flash * 2)))

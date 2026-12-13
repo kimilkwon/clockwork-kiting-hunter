@@ -80,15 +80,18 @@ func play(k: String) -> void:
 	if now - int(_last.get(k, -1000)) < 40: return
 	_last[k] = now
 	if not _streams.has(k):
+		Trail.mark("소리 만들기 " + k)
 		var s: Array = SFX[k]
 		_streams[k] = make(s[0], s[1], s[2], s[3], s[4])
 	var p := _players[_next]
 	_next = (_next + 1) % _players.size()
+	Trail.mark("소리 재생 " + k)
 	p.stream = _streams[k]
 	p.play()
 
 # ---- music: one small loop per stage ----
 func _render_song(i: int) -> void:
+	Trail.mark("음악 만들기 시작 %d" % i)
 	var song: Dictionary = SONGS[i]
 	var sp: float = 60.0 / float(song.bpm) / 2.0
 	var lead: Array = song.lead
@@ -111,6 +114,7 @@ func _render_song(i: int) -> void:
 	_mx.lock()
 	_songs[i] = w
 	_mx.unlock()
+	Trail.mark("음악 만들기 끝 %d" % i)
 
 static func _tone(buf: PackedFloat32Array, note: int, type: String, at: int, dur: float, vol: float) -> void:
 	if note == 0: return
@@ -142,6 +146,7 @@ func music_update() -> void:
 		return
 	if _cur_song != want or not _music.playing:
 		_cur_song = want
+		Trail.mark("음악 재생 %d" % want)
 		_music.stream = _songs[want]
 		_music.play()
 	_music.stream_paused = false

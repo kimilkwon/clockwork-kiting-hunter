@@ -18,6 +18,7 @@ func _ready() -> void:
 	_trail_check()
 
 func _on_start() -> void:
+	Trail.begin()
 	menu.close_menu()
 	game.start_hunt()
 
@@ -42,7 +43,7 @@ func _notification(what: int) -> void:
 # ---- crash trail: a line about the hunt is saved every few seconds, so that if the app dies mid-hunt
 # ---- the next launch can say where it was. Cleared whenever the hunt is left or the app is put away normally.
 const TRAIL := "user://trail.txt"
-var _trail_t := 0.0
+var _trail_t := -1.0
 var _trail_note: Button
 
 func _trail_write(s: String) -> void:
@@ -58,13 +59,14 @@ func _trail_check() -> void:
 	layer.layer = 60
 	add_child(layer)
 	_trail_note = Button.new()
-	_trail_note.text = "지난 실행이 사냥 도중 끊겼습니다 (눌러서 닫기)\n" + s.substr(5)
+	_trail_note.text = "지난 실행이 사냥 도중 끊겼습니다 (눌러서 닫기)\n" + s.substr(5) + "\n— 끊기기 직전 처음 일어난 일 —\n" + Trail.last(14)
+	_trail_note.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var vs: Vector2 = get_viewport().get_visible_rect().size
 	var k: int = maxi(1, int(floor(minf(vs.x / 360.0, vs.y / 340.0))))
 	_trail_note.add_theme_font_size_override("font_size", 12 * k)
 	_trail_note.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
 	_trail_note.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	_trail_note.offset_top = -96 * k
+	_trail_note.offset_top = -300 * k
 	_trail_note.pressed.connect(layer.queue_free)
 	layer.add_child(_trail_note)
 
@@ -75,7 +77,10 @@ func _process(dt: float) -> void:
 		if _trail_t >= 0.0:
 			_trail_t = -1.0
 			_trail_write("")
+			Trail.end()
 		return
+	if _trail_t < 0.0 and Trail._f == null: Trail.begin()
+	Trail.clock = "제%d장 %s" % [int(game.stage) + 1, Meta.fmt(game.t)]
 	_trail_t = maxf(_trail_t, 0.0) + dt
 	if _trail_t < 2.0: return
 	_trail_t = 0.0
